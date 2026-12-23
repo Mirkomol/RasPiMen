@@ -448,3 +448,22 @@ func (s *Server) jobStream(w http.ResponseWriter, r *http.Request) error {
 		return send("done", j.View())
 	})
 }
+
+// --- telegram ---
+
+func (s *Server) telegramStatus(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, s.Bot.Status(), nil)
+}
+
+func (s *Server) telegramConnect(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Token, Lang string }
+	if err := body(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	err := s.Bot.Connect(r.Context(), in.Token, in.Lang)
+	return reply(w, s.Bot.Status(), err)
+}
+
+func (s *Server) telegramDisconnect(w http.ResponseWriter, _ *http.Request) error {
+	return done(w, s.Bot.Disconnect())
+}

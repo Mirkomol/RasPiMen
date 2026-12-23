@@ -2,6 +2,7 @@
 paths:
   - "web/src/lib/messages.ts"
   - "internal/store/apps/**"
+  - "internal/bot/text.go"
   - "**/*.uz.md"
 ---
 

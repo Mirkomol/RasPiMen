@@ -162,6 +162,8 @@ export interface NetworkInfo {
   }
 }
 
+export interface Telegram { connected: boolean; paired: boolean; username: string; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
+
 export interface Wifi { ssid: string; signal: number; security: string; active: boolean }
 
 export interface Updates { checked: number; packages: { name: string; current: string; new: string; security: boolean }[] }

@@ -17,6 +17,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 - **GPIO** – see and set every pin of the 40-pin header
 - **Network** – Wi-Fi, addresses, and one-click HTTPS through Tailscale
 - **Updates** – review and install system updates
+- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, and answers with the current state
 
 The interface is available in English and Uzbek, with light and dark themes.
 
@@ -67,6 +68,7 @@ RasPiMen manages the whole system, so it runs as root, and **anyone with the pas
 - Do not forward port 8088 to the internet. Use Tailscale for remote access.
 - Plain HTTP on the home network is not encrypted. On networks you do not trust, use the Tailscale HTTPS address.
 - Passwords are hashed with bcrypt, sign-in attempts are limited, and requests from other websites are rejected.
+- The Telegram bot is optional and read-only, and answers only the person who connected it. Its messages, such as container names and temperatures, pass through Telegram.
 
 Please report vulnerabilities through [GitHub security advisories](https://github.com/Mirkomol/RasPiMen/security/advisories/new).
 

@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/Mirkomol/RasPiMen/internal/auth"
+	"github.com/Mirkomol/RasPiMen/internal/bot"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
 	"github.com/Mirkomol/RasPiMen/internal/server"
+	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/store"
 	"github.com/Mirkomol/RasPiMen/internal/sysinfo"
 	"github.com/Mirkomol/RasPiMen/web"
@@ -125,11 +127,26 @@ func serve(addr, data, user string) error {
 
 	metrics := sysinfo.NewCollector("/")
 	go metrics.Run(ctx)
+	telegram, err := bot.Open(data, func(ctx context.Context) bot.Snapshot {
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		s := bot.Snapshot{Info: metrics.Info(ctx)}
+		if h := metrics.History("live"); len(h) > 0 {
+			s.Sample = &h[len(h)-1]
+		}
+		s.Containers, s.DockerErr = d.Containers(ctx, false)
+		s.Services, _ = services.List(ctx)
+		return s
+	})
+	if err != nil {
+		return err
+	}
+	go telegram.Run(ctx)
 	background := &jobs.Manager{}
 	srv := &http.Server{
 		Handler: (&server.Server{
 			Version: version, Port: port, TerminalUser: user, Auth: a, Metrics: metrics,
-			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Jobs: background, Web: web.Files(), Stop: ctx,
+			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Jobs: background, Bot: telegram, Web: web.Files(), Stop: ctx,
 		}).Handler(),
 		// Uploads and streams may take hours, so only the headers have a deadline.
 		ReadHeaderTimeout: 10 * time.Second,

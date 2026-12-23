@@ -1,8 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { LogOut, Power, RotateCw } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ExternalLink, LogOut, Power, RotateCw } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { Button, Card, CardTitle, Field, PageHeader, Segmented, useConfirm, useToast } from '../components/ui'
-import { api, type AuthStatus } from '../lib/api'
+import { Button, Card, CardTitle, Field, Notice, PageHeader, Segmented, useConfirm, useToast } from '../components/ui'
+import { api, type AuthStatus, type Telegram } from '../lib/api'
 import { useAction } from '../lib/hooks'
 import { useI18n } from '../lib/i18n'
 import { setTheme, useTheme } from '../lib/theme'
@@ -39,6 +39,7 @@ export function SettingsPage() {
             <Button icon={Power} disabled={power.isPending} onClick={() => void ask('poweroff')}>{t('shutdown')}</Button>
           </div>
         </Card>
+        <TelegramCard />
         <PasswordCard />
         <Card>
           <CardTitle>{t('about')}</CardTitle>
@@ -46,6 +47,55 @@ export function SettingsPage() {
         </Card>
       </div>
     </>
+  )
+}
+
+function TelegramCard() {
+  const { t, lang } = useI18n()
+  const confirm = useConfirm()
+  const [token, setToken] = useState('')
+  // Pairing happens in Telegram, so the page has to ask until it is done.
+  const { data: bot } = useQuery({
+    queryKey: ['telegram'],
+    queryFn: () => api.get<Telegram>('/telegram'),
+    refetchInterval: (q) => (q.state.data?.connected && !q.state.data.paired ? 2000 : 15000),
+  })
+  const refresh = [['telegram']]
+  const connect = useAction(() => api.post('/telegram', { token, lang }), { refresh, onSuccess: () => setToken('') })
+  const disconnect = useAction(() => api.delete('/telegram'), { refresh })
+  const ask = async () => {
+    if (await confirm({ title: t('tg_disconnect_title'), body: t('tg_disconnect_body'), action: t('tg_disconnect'), danger: true })) disconnect.mutate()
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    connect.mutate()
+  }
+  const link = 'inline-flex h-9 items-center gap-2 rounded-lg border px-3 font-medium'
+  return (
+    <Card>
+      <CardTitle>{t('tg_title')}</CardTitle>
+      <div className="space-y-4 px-4 pb-4">
+        <p className="text-muted">{t('tg_help')}</p>
+        {bot && !bot.connected && (
+          <form onSubmit={submit} className="space-y-4">
+            <p>{t('tg_step')}</p>
+            <a className={link} href="https://t.me/BotFather" target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{t('tg_open_botfather')}</a>
+            <Field label={t('tg_token')} type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} />
+            <Button type="submit" variant="primary" busy={connect.isPending}>{t('tg_connect')}</Button>
+          </form>
+        )}
+        {bot?.connected && (
+          <>
+            {bot.error && <Notice>{t(`tg_error_${bot.error}`)}</Notice>}
+            <p>{t(bot.paired ? 'tg_ready' : 'tg_pair', { name: bot.username })}</p>
+            <div className="flex flex-wrap gap-2">
+              <a className={link} href={bot.link ?? `https://t.me/${bot.username}`} target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{t('tg_open_bot')}</a>
+              <Button busy={disconnect.isPending} onClick={() => void ask()}>{t('tg_disconnect')}</Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Card>
   )
 }
 

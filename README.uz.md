@@ -17,6 +17,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 - **GPIO** – 40 pinli ulagichning har bir pinini körish va boshqarish
 - **Tarmoq** – Wi-Fi, manzillar va Tailscale orqali bir bosishda HTTPS
 - **Yangilanishlar** – tizim yangilanishlarini körish va örnatish
+- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, sörasangiz holatni körsatadi
 
 ## Örnatish
 
@@ -58,6 +59,7 @@ RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan od
 
 - 8088 portni internetga ochmang. Tashqaridan ulanish uchun Tailscale ishlating.
 - Uy tarmogʻidagi oddiy HTTP shifrlanmaydi. Ishonchsiz tarmoqda Tailscale HTTPS manzilidan foydalaning.
+- Telegram bot ixtiyoriy, hech narsani özgartira olmaydi va faqat uni ulagan odamga javob beradi. Konteyner nomlari va harorat kabi maʼlumotlar Telegram orqali ötadi.
 
 ## Litsenziya
 

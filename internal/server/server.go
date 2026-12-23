@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Mirkomol/RasPiMen/internal/auth"
+	"github.com/Mirkomol/RasPiMen/internal/bot"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/files"
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
@@ -38,6 +39,7 @@ type Server struct {
 	Docker       *docker.Client
 	Store        *store.Store
 	Jobs         *jobs.Manager
+	Bot          *bot.Bot
 	Web          fs.FS
 	Stop         context.Context // ends open streams when the server shuts down
 }
@@ -100,6 +102,9 @@ func (s *Server) Handler() http.Handler {
 	private("POST /api/network/https", s.networkHTTPS)
 	private("GET /api/updates", s.updateList)
 	private("POST /api/updates/{action}", s.updateAction)
+	private("GET /api/telegram", s.telegramStatus)
+	private("POST /api/telegram", s.telegramConnect)
+	private("DELETE /api/telegram", s.telegramDisconnect)
 	private("GET /api/jobs", s.jobList)
 	private("GET /api/jobs/{id}/stream", s.jobStream)
 
@@ -167,6 +172,8 @@ var known = []struct {
 	{auth.ErrBadTicket, 403, "bad_ticket"},
 	{auth.ErrWeakPassword, 400, "weak_password"},
 	{auth.ErrRateLimited, 429, "rate_limited"},
+	{bot.ErrBadToken, 400, "bad_token"},
+	{bot.ErrUnreachable, 502, "telegram_unreachable"},
 	{docker.ErrUnavailable, 503, "docker_unavailable"},
 	{docker.ErrBadID, 400, "bad_request"},
 	{docker.ErrBadAction, 400, "bad_request"},
