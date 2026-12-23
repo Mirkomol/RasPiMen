@@ -1,0 +1,52 @@
+<p align="center"><img src="web/public/icon.svg" width="88" alt=""></p>
+<h1 align="center">RasPiMen</h1>
+<p align="center">Raspberry Pi uchun tez va universal web boshqaruv paneli.<br><a href="README.md">English</a></p>
+
+![Jonli grafiklar bilan umumiy sahifa](docs/overview.png)
+
+Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan körasiz va boshqarasiz. RasPiMen – taxminan 15 MB xotira ishlatadigan bitta 8 MB dastur. Maʼlumotlar bazasi yöq, körsatkichlar xotirada saqlanadi, shuning uchun SD karta ortiqcha eskirmaydi.
+
+## Imkoniyatlari
+
+- **Umumiy** – protsessor, xotira, harorat, ventilyator, tarmoq va disk grafiklari, quvvat haqida ogohlantirishlar
+- **Ilovalar** – Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant va boshqalarni bir bosishda örnatish
+- **Docker** – konteynerlar, obrazlar va jonli loglar
+- **Servislar va jarayonlar** – ishga tushirish, töxtatish, avto-ishga tushish, jurnal, qotgan jarayonni tugatish
+- **Fayllar** – sudrab tashlab yuklash, fayl yoki butun papkani yuklab olish, matnni tahrirlash
+- **Terminal** – brauzerda töliq terminal
+- **GPIO** – 40 pinli ulagichning har bir pinini körish va boshqarish
+- **Tarmoq** – Wi-Fi, manzillar va Tailscale orqali bir bosishda HTTPS
+- **Yangilanishlar** – tizim yangilanishlarini körish va örnatish
+
+## Örnatish
+
+Raspberry Pi OS yoki Debian örnatilgan Raspberry Pi kerak. Dastur 64-bit Debian 13 li Pi 5’da ishlab chiqilgan. Eski modellar uchun 32-bit versiya ham bor, lekin u haqiqiy qurilmada sinalmagan. Ilovalar va Docker sahifalari uchun [Docker](https://docs.docker.com/engine/install/debian/) 25 yoki yangirogʻi kerak.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Mirkomol/RasPiMen/main/scripts/install.sh | sudo sh
+```
+
+Chiqqan manzilni oching (masalan, `http://raspberrypi.local:8088`) va bir martalik kodni kiritib, parol yarating. Yangilash uchun shu buyruqni qayta bajaring.
+
+### Istalgan joydan ulanish
+
+Pi’ga va telefon yoki kompyuteringizga [Tailscale](https://tailscale.com/download) örnating. Keyin **Tarmoq → Tailscale orqali HTTPS** bölimida **Yoqish** tugmasini bosing. Routerda port ochmasdan, haqiqiy sertifikatli shaxsiy manzil olasiz. HTTPS orqali RasPiMen’ni telefon ekraniga ilova sifatida ham qöshish mumkin.
+
+### Buyruqlar
+
+```sh
+sudo raspimen setup-code       # bir martalik kodni qayta körsatish
+sudo raspimen reset-password   # parol unutilgan bölsa
+journalctl -u raspimen         # loglar, har bir özgarish yoziladi
+```
+
+## Xavfsizlik
+
+RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan odam Pi ustidan töliq nazoratga ega böladi.**
+
+- 8088 portni internetga ochmang. Tashqaridan ulanish uchun Tailscale ishlating.
+- Uy tarmogʻidagi oddiy HTTP shifrlanmaydi. Ishonchsiz tarmoqda Tailscale HTTPS manzilidan foydalaning.
+
+## Litsenziya
+
+[MIT](LICENSE). RasPiMen mustaqil loyiha, Raspberry Pi Ltd bilan bogʻliq emas.

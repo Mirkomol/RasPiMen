@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+}
+
+/* Colour roles. Components use only these, so both themes stay in sync. */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+}
+
+:root {
+  color-scheme: light;
+  --page: #fafafa;
+  --surface: #ffffff;
+  --raised: #f3f3f4;
+  --line: #e6e6e8;
+  --ink: #18181b;
+  --muted: #65656e;
+  --brand: #c2255c;
+  --brand-ink: #b01e52;
+  --good: #147a2a;
+  --warn: #8f5b00;
+  --bad: #c42b2c;
+  --series-1: #257de0;
+  --series-2: #f47230;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #111113;
+  --surface: #19191b;
+  --raised: #232326;
+  --line: #2c2c30;
+  --ink: #ededef;
+  --muted: #a0a0ab;
+  --brand: #cf3369;
+  --brand-ink: #f386ad;
+  --good: #4cc764;
+  --warn: #f2b33d;
+  --bad: #f47576;
+  --series-1: #338ced;
+  --series-2: #e76624;
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply bg-page font-sans text-sm text-ink antialiased;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-series-1;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,28 @@
+# RasPiMen
+
+Web control panel for the Raspberry Pi: one Go binary with an embedded React interface, run by systemd as root.
+
+## Commands
+
+- `make build` / `make release` – interface plus binary for this computer / for arm64 and armv6
+- `make test` – Go tests with the race detector and web unit tests
+- `make check` – gofmt, `go vet` for Linux, TypeScript
+- `cd web && npm run dev` – interface with live reload; `RASPIMEN_API` points at a running panel
+
+## Architecture
+
+- `cmd/raspimen` – commands (`serve`, `setup-code`, `reset-password`) and wiring
+- `internal/server` – routes, sessions, error codes, server-sent events. Handlers stay thin.
+- `internal/<feature>` – one package per feature: `sysinfo`, `services`, `docker`, `store`, `files`, `terminal`, `gpio`, `network`, `updates`. They do not import each other, except `store` → `docker`.
+- `internal/run` – the only way to start host commands. Arguments never pass through a shell.
+- `internal/jobs` – long operations that survive a closed browser
+- `web/src/lib/messages.ts` – every interface text, as `[Uzbek, English]`
+
+## Conventions
+
+- A new API error gets a sentinel in its package, a code in `known` (`internal/server/server.go`) and an `err_<code>` message.
+- New routes are registered with `private`, unless they must work before sign-in.
+- Few dependencies: check the standard library first. Metrics stay in memory to spare the SD card.
+- Colours come only from the roles in `web/src/index.css`, so that both themes work.
+
+More rules: `.claude/rules/`. To add an app to the store, use the `add-store-app` skill.
