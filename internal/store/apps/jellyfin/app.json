@@ -1,0 +1,37 @@
+{
+  "id": "jellyfin",
+  "name": "Jellyfin",
+  "icon": "clapperboard",
+  "category": "media",
+  "description": {
+    "uz": "Film, serial va musiqalaringiz uchun shaxsiy media server.",
+    "en": "A personal media server for your films, series and music."
+  },
+  "website": "https://jellyfin.org",
+  "webPort": "PORT",
+  "minMemoryMB": 512,
+  "notes": {
+    "uz": "Pi 5'da apparat video kodlash yöq, shuning uchun pleyeringiz formatni bevosita ijro eta olgani maʼqul.",
+    "en": "The Pi 5 has no hardware video encoder, so players that can direct-play your formats work best."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8096"
+    },
+    {
+      "key": "MEDIA",
+      "type": "text",
+      "label": {
+        "uz": "Media papkasi",
+        "en": "Media folder"
+      },
+      "default": "/srv/media"
+    }
+  ]
+}

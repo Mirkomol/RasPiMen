@@ -1,0 +1,34 @@
+{
+  "id": "n8n",
+  "name": "n8n",
+  "icon": "workflow",
+  "category": "automation",
+  "description": {
+    "uz": "Servislarni kod yozmasdan bir-biriga ulab, ishlarni avtomatlashtiradi.",
+    "en": "Connects services and automates work with little or no code."
+  },
+  "website": "https://n8n.io",
+  "webPort": "PORT",
+  "minMemoryMB": 512,
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "5678"
+    },
+    {
+      "key": "ENCRYPTION_KEY",
+      "type": "password",
+      "label": {
+        "uz": "",
+        "en": ""
+      },
+      "generate": true,
+      "hidden": true
+    }
+  ]
+}

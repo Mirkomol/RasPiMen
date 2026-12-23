@@ -1,0 +1,32 @@
+{
+  "id": "nginx-proxy-manager",
+  "name": "Nginx Proxy Manager",
+  "icon": "waypoints",
+  "category": "network",
+  "description": {
+    "uz": "Domenlarni ilovalarga ulaydi va bepul HTTPS sertifikat oladi.",
+    "en": "Routes domains to your apps and gets free HTTPS certificates."
+  },
+  "website": "https://nginxproxymanager.com",
+  "webPort": "PORT",
+  "fixedPorts": [
+    80,
+    443
+  ],
+  "minMemoryMB": 256,
+  "notes": {
+    "uz": "80 va 443 portlarni egallaydi, RasPiMen'ning Tailscale HTTPS rejimi bilan bir vaqtda ishlatmang.",
+    "en": "Uses ports 80 and 443, so do not combine it with RasPiMen's Tailscale HTTPS mode."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8181"
+    }
+  ]
+}

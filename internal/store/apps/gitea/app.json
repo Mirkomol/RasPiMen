@@ -1,0 +1,37 @@
+{
+  "id": "gitea",
+  "name": "Gitea",
+  "icon": "git-branch",
+  "category": "development",
+  "description": {
+    "uz": "Shaxsiy va yengil Git server: repozitoriy, issue va CI.",
+    "en": "A light self-hosted Git server with repositories, issues and CI."
+  },
+  "website": "https://about.gitea.com",
+  "webPort": "PORT",
+  "minMemoryMB": 256,
+  "notes": {
+    "uz": "Birinchi röyxatdan ötgan foydalanuvchi administrator böladi, örnatgach darhol oching.",
+    "en": "The first user to register becomes the administrator, so open it right after installing."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "3002"
+    },
+    {
+      "key": "SSH_PORT",
+      "type": "port",
+      "label": {
+        "uz": "SSH port",
+        "en": "SSH port"
+      },
+      "default": "2222"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT}:8096/tcp"
+    volumes:
+      - ./data/config:/config
+      - ./data/cache:/cache
+      - ${MEDIA}:/media:ro

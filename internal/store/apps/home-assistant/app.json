@@ -1,0 +1,17 @@
+{
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "icon": "house",
+  "category": "home",
+  "description": {
+    "uz": "Aqlli uy qurilmalarini bitta joydan boshqaradi va avtomatlashtiradi.",
+    "en": "Controls and automates smart home devices from one place."
+  },
+  "website": "https://www.home-assistant.io",
+  "webPort": "8123",
+  "fixedPorts": [
+    8123
+  ],
+  "minMemoryMB": 768,
+  "fields": []
+}

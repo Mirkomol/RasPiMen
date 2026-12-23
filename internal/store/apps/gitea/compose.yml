@@ -1,0 +1,14 @@
+services:
+  gitea:
+    image: docker.gitea.com/gitea:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT}:3000/tcp"
+      - "${SSH_PORT}:22/tcp"
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      GITEA__server__SSH_PORT: ${SSH_PORT}
+    volumes:
+      - ./data:/data
+      - /etc/localtime:/etc/localtime:ro

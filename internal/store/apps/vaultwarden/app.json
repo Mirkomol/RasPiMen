@@ -1,0 +1,37 @@
+{
+  "id": "vaultwarden",
+  "name": "Vaultwarden",
+  "icon": "key-round",
+  "category": "security",
+  "description": {
+    "uz": "Bitwarden ilovalari bilan ishlaydigan yengil parol saqlovchi server.",
+    "en": "A light password server that works with the Bitwarden apps."
+  },
+  "website": "https://github.com/dani-garcia/vaultwarden",
+  "webPort": "PORT",
+  "minMemoryMB": 64,
+  "notes": {
+    "uz": "Web interfeys faqat HTTPS orqali ishlaydi. Röyxatdan ötish yopiq: foydalanuvchini /admin sahifasidan taklif qiling.",
+    "en": "The web vault only works over HTTPS. Sign-up is closed: invite users from the /admin page."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8083"
+    },
+    {
+      "key": "ADMIN_TOKEN",
+      "type": "password",
+      "label": {
+        "uz": "Admin panel kaliti",
+        "en": "Admin panel token"
+      },
+      "generate": true
+    }
+  ]
+}

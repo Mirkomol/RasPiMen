@@ -1,0 +1,24 @@
+{
+  "id": "uptime-kuma",
+  "name": "Uptime Kuma",
+  "icon": "activity",
+  "category": "monitoring",
+  "description": {
+    "uz": "Sayt va servislaringiz ishlayotganini kuzatib, uzilishda xabar beradi.",
+    "en": "Watches your sites and services and alerts you when they go down."
+  },
+  "website": "https://uptime.kuma.pet",
+  "webPort": "PORT",
+  "minMemoryMB": 192,
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "3001"
+    }
+  ]
+}

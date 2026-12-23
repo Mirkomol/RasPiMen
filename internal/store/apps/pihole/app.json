@@ -1,0 +1,41 @@
+{
+  "id": "pihole",
+  "name": "Pi-hole",
+  "icon": "shield",
+  "category": "network",
+  "description": {
+    "uz": "Butun tarmoqdagi reklama va kuzatuvchilarni DNS darajasida bloklaydi.",
+    "en": "Blocks ads and trackers for the whole network at the DNS level."
+  },
+  "website": "https://pi-hole.net",
+  "webPort": "PORT",
+  "webPath": "/admin",
+  "fixedPorts": [
+    53
+  ],
+  "minMemoryMB": 128,
+  "notes": {
+    "uz": "Örnatgandan keyin routeringizda DNS manzil sifatida Pi'ning IP manzilini körsating.",
+    "en": "After installing, set the Pi's IP address as the DNS server in your router."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8053"
+    },
+    {
+      "key": "PASSWORD",
+      "type": "password",
+      "label": {
+        "uz": "Boshqaruv paroli",
+        "en": "Admin password"
+      },
+      "generate": true
+    }
+  ]
+}

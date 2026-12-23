@@ -1,0 +1,38 @@
+{
+  "id": "immich",
+  "name": "Immich",
+  "icon": "images",
+  "category": "media",
+  "description": {
+    "uz": "Telefondagi foto va videolarni avtomatik saqlaydi, Google Photos örniga.",
+    "en": "Backs up photos and videos from your phone, like Google Photos."
+  },
+  "website": "https://immich.app",
+  "webPort": "PORT",
+  "minMemoryMB": 4096,
+  "notes": {
+    "uz": "Kamida 4 GB RAM kerak. Rasmlar köp bölsa, SD karta örniga SSD ishlating.",
+    "en": "Needs at least 4 GB of RAM. Use an SSD instead of an SD card for a large library."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "2283"
+    },
+    {
+      "key": "DB_PASSWORD",
+      "type": "password",
+      "label": {
+        "uz": "",
+        "en": ""
+      },
+      "generate": true,
+      "hidden": true
+    }
+  ]
+}

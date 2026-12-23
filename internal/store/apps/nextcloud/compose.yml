@@ -1,0 +1,40 @@
+services:
+  app:
+    image: nextcloud:stable-apache
+    restart: unless-stopped
+    depends_on: [db, redis]
+    ports:
+      - "${PORT}:80/tcp"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: ${ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${TRUSTED_DOMAINS}
+    volumes:
+      - ./data/html:/var/www/html
+  cron:
+    image: nextcloud:stable-apache
+    restart: unless-stopped
+    depends_on: [app]
+    entrypoint: /cron.sh
+    volumes:
+      - ./data/html:/var/www/html
+  db:
+    image: mariadb:lts
+    restart: unless-stopped
+    command: --transaction-isolation=READ-COMMITTED
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./data/db:/var/lib/mysql
+  redis:
+    image: redis:alpine
+    restart: unless-stopped

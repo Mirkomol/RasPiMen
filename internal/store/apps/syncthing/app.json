@@ -1,0 +1,31 @@
+{
+  "id": "syncthing",
+  "name": "Syncthing",
+  "icon": "refresh-cw",
+  "category": "files",
+  "description": {
+    "uz": "Fayllarni qurilmalaringiz orasida bulutsiz sinxronlaydi.",
+    "en": "Syncs files between your devices without a cloud."
+  },
+  "website": "https://syncthing.net",
+  "webPort": "PORT",
+  "fixedPorts": [
+    22000
+  ],
+  "minMemoryMB": 128,
+  "notes": {
+    "uz": "Ochgandan keyin sozlamalarda darhol parol qöying.",
+    "en": "Set a password in the settings right after opening it."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8384"
+    }
+  ]
+}

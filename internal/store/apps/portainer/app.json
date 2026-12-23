@@ -1,0 +1,29 @@
+{
+  "id": "portainer",
+  "name": "Portainer",
+  "icon": "container",
+  "category": "development",
+  "description": {
+    "uz": "Docker'ni chuqur boshqarish uchun töliq web interfeys.",
+    "en": "A full web interface for managing Docker in depth."
+  },
+  "website": "https://www.portainer.io",
+  "webPort": "PORT",
+  "webScheme": "https",
+  "minMemoryMB": 128,
+  "notes": {
+    "uz": "Administrator hisobini bir necha daqiqa ichida yarating, aks holda Portainer özini bloklaydi.",
+    "en": "Create the administrator account within a few minutes, otherwise Portainer locks itself."
+  },
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "9443"
+    }
+  ]
+}

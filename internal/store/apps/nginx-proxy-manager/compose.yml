@@ -1,0 +1,11 @@
+services:
+  app:
+    image: jc21/nginx-proxy-manager:latest
+    restart: unless-stopped
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "${PORT}:81/tcp"
+    volumes:
+      - ./data/app:/data
+      - ./data/letsencrypt:/etc/letsencrypt

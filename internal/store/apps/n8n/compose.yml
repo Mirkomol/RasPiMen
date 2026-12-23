@@ -1,0 +1,22 @@
+services:
+  init:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: "no"
+    user: root
+    entrypoint: ["chown", "-R", "1000:1000", "/home/node/.n8n"]
+    volumes:
+      - ./data:/home/node/.n8n
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "${PORT}:5678/tcp"
+    environment:
+      N8N_ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      # Lets the login work over plain HTTP inside the home network.
+      N8N_SECURE_COOKIE: "false"
+    volumes:
+      - ./data:/home/node/.n8n

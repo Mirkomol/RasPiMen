@@ -1,0 +1,61 @@
+{
+  "id": "nextcloud",
+  "name": "Nextcloud",
+  "icon": "cloud",
+  "category": "files",
+  "description": {
+    "uz": "Fayl, kalendar va kontaktlar uchun öz bulutingiz.",
+    "en": "Your own cloud for files, calendars and contacts."
+  },
+  "website": "https://nextcloud.com",
+  "webPort": "PORT",
+  "minMemoryMB": 1024,
+  "fields": [
+    {
+      "key": "PORT",
+      "type": "port",
+      "label": {
+        "uz": "Web port",
+        "en": "Web port"
+      },
+      "default": "8082"
+    },
+    {
+      "key": "ADMIN_USER",
+      "type": "text",
+      "label": {
+        "uz": "Administrator nomi",
+        "en": "Admin user"
+      },
+      "default": "admin"
+    },
+    {
+      "key": "ADMIN_PASSWORD",
+      "type": "password",
+      "label": {
+        "uz": "Administrator paroli",
+        "en": "Admin password"
+      },
+      "generate": true
+    },
+    {
+      "key": "TRUSTED_DOMAINS",
+      "type": "text",
+      "label": {
+        "uz": "Ruxsat etilgan manzillar (böshliq bilan)",
+        "en": "Allowed addresses (separated by spaces)"
+      },
+      "default": "*.local 192.168.*.* 10.*.*.* 100.*.*.* *.ts.net"
+    },
+    {
+      "key": "DB_PASSWORD",
+      "type": "password",
+      "label": {
+        "uz": "",
+        "en": ""
+      },
+      "generate": true,
+      "hidden": true
+    }
+  ]
+}
