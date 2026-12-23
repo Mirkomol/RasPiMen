@@ -242,6 +242,7 @@ export const messages = {
   err_offline: ['Pi bilan aloqa yöq', 'Cannot reach the Pi'],
   err_bad_setup_code: ['Kod notögʻri', 'The code is wrong'],
   err_bad_password: ['Parol notögʻri', 'The password is wrong'],
+  err_bad_ticket: ['Kirish muddati tugagan, qayta ulaning', 'The sign-in has expired, connect again'],
   err_weak_password: ['Parol 10 tadan 72 tagacha belgidan iborat bölsin', 'The password must be 10 to 72 characters long'],
   err_rate_limited: ['Urinishlar köp böldi. 10 daqiqadan keyin qayta urinib köring.', 'Too many attempts. Try again in 10 minutes.'],
   err_setup_done: ['Parol allaqachon yaratilgan. Sahifani yangilang.', 'The password is already set. Reload the page.'],

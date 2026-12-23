@@ -1,7 +1,7 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: build web release test check
+.PHONY: build web release mac test check
 
 build: web ## Build for this computer
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/raspimen ./cmd/raspimen
@@ -18,6 +18,9 @@ release: web ## Build for every supported Raspberry Pi
 	GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o release/raspimen-linux-arm64 ./cmd/raspimen
 	GOOS=linux GOARCH=arm GOARM=6 CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o release/raspimen-linux-armv6 ./cmd/raspimen
 	cd release && shasum -a 256 raspimen-linux-arm64 raspimen-linux-armv6 > SHA256SUMS
+
+mac: release ## Build the Mac app
+	sh desktop/mac/build.sh "$(VERSION)"
 
 test:
 	go test -race ./...

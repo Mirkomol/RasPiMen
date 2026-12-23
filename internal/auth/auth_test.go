@@ -88,3 +88,30 @@ func TestRateLimitPerClientAndRecovery(t *testing.T) {
 		t.Fatalf("limit did not expire: %v", err)
 	}
 }
+
+func TestTicketWorksOnceAndExpires(t *testing.T) {
+	dir := t.TempDir()
+	m := open(t, dir)
+	secret, err := IssueTicket(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Redeem("a", "wrong"); !errors.Is(err, ErrBadTicket) {
+		t.Fatalf("wrong ticket: %v", err)
+	}
+	token, err := m.Redeem("a", secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m.Session(token); !ok {
+		t.Fatal("no session")
+	}
+	if _, err := m.Redeem("a", secret); !errors.Is(err, ErrBadTicket) {
+		t.Fatalf("second use: %v", err)
+	}
+	secret, _ = IssueTicket(dir)
+	m.now = func() time.Time { return time.Now().Add(ticketTTL + time.Second) }
+	if _, err := m.Redeem("a", secret); !errors.Is(err, ErrBadTicket) {
+		t.Fatalf("expired ticket: %v", err)
+	}
+}

@@ -48,6 +48,18 @@ journalctl -u raspimen         # logs; every change is recorded
 
 To uninstall, run `sudo systemctl disable --now raspimen`, then delete `/usr/local/bin/raspimen` and `/etc/systemd/system/raspimen.service`. Settings and app data stay in `/var/lib/raspimen`.
 
+## Mac app
+
+A native app for macOS 13 or later. Open it and it connects to the Pi over SSH, using your existing SSH settings and keys. It then signs you in to the panel without a password. If the panel is not on the Pi yet, the app offers to install it. If the connection drops, it reconnects by itself.
+
+Build it on a Mac with Go, Node.js and the Xcode Command Line Tools:
+
+```sh
+make mac    # release/RasPiMen.app
+```
+
+The app is not notarized by Apple. A copy downloaded from elsewhere is blocked by macOS until you allow it in System Settings → Privacy & Security.
+
 ## Security
 
 RasPiMen manages the whole system, so it runs as root, and **anyone with the password has full control of the Pi**.

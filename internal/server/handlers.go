@@ -61,6 +61,15 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) error {
 	return s.openSession(w, r, t, err)
 }
 
+func (s *Server) authTicket(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Ticket string }
+	if err := body(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	t, err := s.Auth.Redeem(clientIP(r), in.Ticket)
+	return s.openSession(w, r, t, err)
+}
+
 func (s *Server) authPassword(w http.ResponseWriter, r *http.Request) error {
 	var in struct{ Current, Next string }
 	if err := body(w, r, smallBody, &in); err != nil {

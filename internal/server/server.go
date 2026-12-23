@@ -54,6 +54,7 @@ func (s *Server) Handler() http.Handler {
 	public("GET /api/auth/status", s.authStatus)
 	public("POST /api/auth/setup", s.authSetup)
 	public("POST /api/auth/login", s.authLogin)
+	public("POST /api/auth/ticket", s.authTicket)
 	private("POST /api/auth/logout", s.authLogout)
 	private("POST /api/auth/password", s.authPassword)
 
@@ -163,6 +164,7 @@ var known = []struct {
 	{auth.ErrSetupNeeded, 409, "setup_needed"},
 	{auth.ErrBadSetupCode, 403, "bad_setup_code"},
 	{auth.ErrBadPassword, 403, "bad_password"},
+	{auth.ErrBadTicket, 403, "bad_ticket"},
 	{auth.ErrWeakPassword, 400, "weak_password"},
 	{auth.ErrRateLimited, 429, "rate_limited"},
 	{docker.ErrUnavailable, 503, "docker_unavailable"},

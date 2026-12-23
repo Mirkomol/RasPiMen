@@ -40,6 +40,18 @@ sudo raspimen reset-password   # parol unutilgan bölsa
 journalctl -u raspimen         # loglar, har bir özgarish yoziladi
 ```
 
+## Mac ilovasi
+
+macOS 13 va undan yangi versiyalar uchun ilova. Uni ochsangiz, mavjud SSH sozlamalaringiz va kalitlaringiz bilan Pi’ga ulanadi va panelga parolsiz kiradi. Pi’da panel hali yöq bölsa, uni örnatishni taklif qiladi. Aloqa uzilsa, özi qayta ulanadi.
+
+Uni Go, Node.js va Xcode Command Line Tools bor Mac’da yigʻing:
+
+```sh
+make mac    # release/RasPiMen.app
+```
+
+Ilova Apple tomonidan tasdiqlanmagan (notarized emas). Boshqa joydan yuklab olingan nusxani macOS bloklaydi, unga System Settings → Privacy & Security bölimida ruxsat berish kerak.
+
 ## Xavfsizlik
 
 RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan odam Pi ustidan töliq nazoratga ega böladi.**

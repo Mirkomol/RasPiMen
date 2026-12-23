@@ -30,6 +30,7 @@ const usage = `Usage: raspimen <command> [flags]
 Commands:
   serve            run the panel
   setup-code       print the one-time code for creating the password
+  ticket           print a one-minute sign-in ticket for the desktop app
   reset-password   remove the password and print a new setup code
   version          print the version
 
@@ -74,6 +75,13 @@ func cli(args []string) error {
 			return errors.New("the password is already set; use reset-password to start over")
 		}
 		fmt.Println(m.SetupCode())
+		return nil
+	case "ticket":
+		secret, err := auth.IssueTicket(*data)
+		if err != nil {
+			return err
+		}
+		fmt.Println(secret)
 		return nil
 	case "reset-password":
 		m, err := auth.Open(*data)

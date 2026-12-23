@@ -19,9 +19,20 @@ import { UpdatesPage } from './pages/Updates'
 
 const TerminalPage = lazy(() => import('./pages/Terminal')) // xterm.js is large
 
+/** The desktop app opens the panel with a one-time ticket in the address. */
+async function authStatus() {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket')
+  if (ticket) {
+    history.replaceState(null, '', location.pathname)
+    // If it fails, the normal sign-in page appears.
+    await api.post('/auth/ticket', { ticket }).catch(() => {})
+  }
+  return api.get<AuthStatus>('/auth/status')
+}
+
 export function App() {
   const client = useQueryClient()
-  const auth = useQuery({ queryKey: ['auth'], queryFn: () => api.get<AuthStatus>('/auth/status'), staleTime: Infinity })
+  const auth = useQuery({ queryKey: ['auth'], queryFn: authStatus, staleTime: Infinity })
   useEffect(() => {
     const onSignedOut = () => {
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' })
