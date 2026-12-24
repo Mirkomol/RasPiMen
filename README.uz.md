@@ -10,6 +10,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 
 - **Umumiy** – protsessor, xotira, harorat, ventilyator, tarmoq va disk grafiklari, quvvat haqida ogohlantirishlar
 - **Ilovalar** – Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant va boshqalarni bir bosishda örnatish
+- **Botlar** – kod yozmasdan Telegram bot yaratish (tugmali javoblar yoki mijozlarga bot orqali javob berish) yoki Python, Node.js, Docker’dagi öz botingizni ishga tushirish
 - **Loyihalar** – öz botlaringiz va saytlaringizni Git havolasi, papka yoki Compose fayli orqali ishga tushirish; qölda ishga tushirganlaringiz ham körinadi
 - **Docker** – konteynerlar, obrazlar va jonli loglar
 - **Servislar va jarayonlar** – ishga tushirish, töxtatish, avto-ishga tushish, jurnal, qotgan jarayonni tugatish

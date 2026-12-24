@@ -96,12 +96,58 @@ func TestFetchAndForget(t *testing.T) {
 	}
 }
 
-func TestDockerfileCompose(t *testing.T) {
-	if s := forDockerfile("3000"); !strings.Contains(s, `- "3000:3000"`) {
+func TestGenerated(t *testing.T) {
+	folder := func(files map[string]string) string {
+		dir := t.TempDir()
+		for name, text := range files {
+			write(t, filepath.Join(dir, name), text)
+		}
+		return dir
+	}
+	for _, tt := range []struct {
+		files     map[string]string
+		has, lack string
+	}{
+		{map[string]string{"Dockerfile": "", "main.py": ""}, "build: .\n", "python"},
+		{map[string]string{"bot.py": "", "requirements.txt": ""}, `CMD ["python", "bot.py"]`, "node"},
+		{map[string]string{"bot.py": ""}, "FROM python", "pip"},
+		{map[string]string{"package.json": `{"scripts":{"start":"node x"}}`}, `CMD ["npm", "start"]`, "python"},
+		{map[string]string{"package.json": `{}`, "bot.js": ""}, `CMD ["node", "bot.js"]`, "npm\", \"start"},
+	} {
+		dir := folder(tt.files)
+		if s := generated(dir, "3000"); !runnable(dir) || !strings.Contains(s, tt.has) || strings.Contains(s, tt.lack) || !strings.Contains(s, `- "3000:3000"`) {
+			t.Errorf("%v:\n%s", tt.files, s)
+		}
+	}
+	for _, files := range []map[string]string{{}, {"README.md": ""}, {"package.json": `{}`}} {
+		if runnable(folder(files)) {
+			t.Errorf("%v must not be runnable", files)
+		}
+	}
+	if s := generated(folder(map[string]string{"bot.py": ""}), ""); strings.Contains(s, "ports") {
 		t.Error(s)
 	}
-	if s := forDockerfile(""); strings.Contains(s, "ports") {
-		t.Error(s)
+}
+
+func TestToken(t *testing.T) {
+	dir := t.TempDir()
+	env := filepath.Join(dir, ".env")
+	write(t, env, "# mine\nA=1\nexport BOT_TOKEN = old\r\nB=2")
+	write(t, filepath.Join(dir, "bot.py"), "")
+	p := Open(t.TempDir(), docker.New("/nonexistent.sock"))
+	if err := os.MkdirAll(p.dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e, err := p.fetch(t.Context(), io.Discard, New{Name: "b", Source: "folder", Dir: dir, Token: "1:new", Variable: "BOT_TOKEN", Bot: "my_bot"})
+	raw, _ := os.ReadFile(env)
+	if err != nil || string(raw) != "# mine\nA=1\nBOT_TOKEN=1:new\nB=2\n" || e.Bot != "my_bot" {
+		t.Errorf("%v %q", err, raw)
+	}
+	if info, _ := os.Stat(env); info.Mode().Perm() != 0o600 {
+		t.Error("the token must be private")
+	}
+	if err := validate(New{Name: "b", Source: "folder", Dir: dir, Token: "x", Variable: "A B"}); !errors.Is(err, ErrBadVariable) {
+		t.Error(err)
 	}
 }
 

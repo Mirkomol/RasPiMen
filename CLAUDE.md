@@ -14,7 +14,7 @@ Web control panel for the Raspberry Pi: one Go binary with an embedded React int
 
 - `cmd/raspimen` – commands (`serve`, `setup-code`, `reset-password`) and wiring
 - `internal/server` – routes, sessions, error codes, server-sent events. Handlers stay thin.
-- `internal/<feature>` – one package per feature: `sysinfo`, `services`, `docker`, `store`, `projects`, `files`, `terminal`, `gpio`, `network`, `updates`. They do not import each other, except `store` and `projects` → `docker`, and `bot`, which reports on `docker`, `services` and `sysinfo`.
+- `internal/<feature>` – one package per feature: `sysinfo`, `services`, `docker`, `store`, `projects`, `files`, `terminal`, `gpio`, `network`, `updates`, `chatbots` (Telegram bots of the owner without code), `bot` (warnings about the Pi). They do not import each other, except `store` and `projects` → `docker`, `bot` → `docker`, `services`, `sysinfo`, and both bot packages → `telegram`, the API client.
 - `internal/run` – the only way to start host commands. Arguments never pass through a shell.
 - `internal/jobs` – long operations that survive a closed browser
 - `web/src/lib/messages.ts` – every interface text, as `[Uzbek, English]`

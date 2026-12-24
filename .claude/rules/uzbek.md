@@ -3,6 +3,7 @@ paths:
   - "web/src/lib/messages.ts"
   - "internal/store/apps/**"
   - "internal/bot/text.go"
+  - "internal/chatbots/talk.go"
   - "**/*.uz.md"
 ---
 

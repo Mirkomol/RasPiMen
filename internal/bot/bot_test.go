@@ -16,6 +16,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/sysinfo"
+	"github.com/Mirkomol/RasPiMen/internal/telegram"
 )
 
 const token = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -160,15 +161,15 @@ func TestPairingAndAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.api = srv.URL
+	b.api.Base = srv.URL
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go b.Run(ctx)
 
-	if err := b.Connect(ctx, "not a token", "en"); !errors.Is(err, ErrBadToken) {
+	if err := b.Connect(ctx, "not a token", "en"); !errors.Is(err, telegram.ErrBadToken) {
 		t.Errorf("malformed token: %v", err)
 	}
-	if err := b.Connect(ctx, strings.Replace(token, "1", "2", 1), "en"); !errors.Is(err, ErrBadToken) {
+	if err := b.Connect(ctx, strings.Replace(token, "1", "2", 1), "en"); !errors.Is(err, telegram.ErrBadToken) {
 		t.Errorf("unknown token: %v", err)
 	}
 	if err := b.Connect(ctx, token, "en"); err != nil {
@@ -214,8 +215,8 @@ func TestPairingAndAnswers(t *testing.T) {
 }
 
 func TestErrorsHideTheToken(t *testing.T) {
-	b := &Bot{api: "http://127.0.0.1:1"}
-	if err := b.call(t.Context(), token, "getMe", nil, nil); err == nil || strings.Contains(err.Error(), token) {
+	b := &Bot{api: telegram.Client{Base: "http://127.0.0.1:1"}}
+	if err := b.api.Call(t.Context(), token, "getMe", nil, nil); err == nil || strings.Contains(err.Error(), token) {
 		t.Errorf("got %v", err)
 	}
 }

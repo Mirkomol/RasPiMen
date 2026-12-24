@@ -9,10 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/Mirkomol/RasPiMen/internal/chatbots"
 	"github.com/Mirkomol/RasPiMen/internal/files"
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
 	"github.com/Mirkomol/RasPiMen/internal/network"
@@ -282,6 +284,15 @@ func (s *Server) projectAdd(w http.ResponseWriter, r *http.Request) error {
 	if err := s.Projects.Check(r.Context(), in); err != nil {
 		return err
 	}
+	if in.Token = strings.TrimSpace(in.Token); in.Token != "" {
+		if err := s.tokenFree(in.Token); err != nil {
+			return err
+		}
+		var err error
+		if in.Bot, err = s.Telegram.Check(r.Context(), in.Token); err != nil {
+			return err
+		}
+	}
 	return s.startJob(w, "project-"+in.Name, in.Name, func(ctx context.Context, out io.Writer) error {
 		return s.Projects.Add(ctx, out, in)
 	})
@@ -498,6 +509,9 @@ func (s *Server) telegramConnect(w http.ResponseWriter, r *http.Request) error {
 	if err := body(w, r, smallBody, &in); err != nil {
 		return err
 	}
+	if s.Chatbots.Has(in.Token) {
+		return chatbots.ErrTokenUsed
+	}
 	err := s.Bot.Connect(r.Context(), in.Token, in.Lang)
 	return reply(w, s.Bot.Status(), err)
 }
@@ -512,4 +526,46 @@ func (s *Server) telegramReport(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) telegramDisconnect(w http.ResponseWriter, _ *http.Request) error {
 	return done(w, s.Bot.Disconnect())
+}
+
+// --- telegram bots of the owner ---
+
+// tokenFree stops two programs from reading the messages of the same bot.
+func (s *Server) tokenFree(token string) error {
+	if s.Bot.Has(token) || s.Chatbots.Has(token) {
+		return chatbots.ErrTokenUsed
+	}
+	return nil
+}
+
+type botForm struct {
+	chatbots.Settings
+	Token, Lang string
+}
+
+func (s *Server) botList(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, s.Chatbots.List(), nil)
+}
+
+func (s *Server) botAdd(w http.ResponseWriter, r *http.Request) error {
+	var in botForm
+	if err := body(w, r, 1<<20, &in); err != nil {
+		return err
+	}
+	if err := s.tokenFree(in.Token); err != nil {
+		return err
+	}
+	return done(w, s.Chatbots.Add(r.Context(), in.Token, in.Lang, in.Settings))
+}
+
+func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) error {
+	var in botForm
+	if err := body(w, r, 1<<20, &in); err != nil {
+		return err
+	}
+	return done(w, s.Chatbots.Update(r.Context(), r.PathValue("id"), in.Token, in.Settings))
+}
+
+func (s *Server) botRemove(w http.ResponseWriter, r *http.Request) error {
+	return done(w, s.Chatbots.Remove(r.PathValue("id")))
 }

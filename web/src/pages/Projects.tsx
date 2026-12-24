@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleArrowUp, ExternalLink, FolderCode, FolderOpen, GitBranch, Play, Plus, RotateCw, ScrollText, SlidersHorizontal, Square, Trash2 } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import { JobDialog } from '../components/JobDialog'
 import { LogDialog } from '../components/LogDialog'
-import { Button, Card, Dialog, Empty, Field, IconButton, Loaded, PageHeader, Segmented, Status, useConfirm } from '../components/ui'
+import { Button, Card, Dialog, Empty, Field, IconButton, Loaded, PageHeader, Segmented, Status, TextArea, useConfirm } from '../components/ui'
 import { api, type Job, type Project } from '../lib/api'
 import { projectName } from '../lib/format'
 import { useAction } from '../lib/hooks'
@@ -13,8 +13,22 @@ import { Editor } from './Files'
 
 export function ProjectsPage() {
   const { t } = useI18n()
-  const confirm = useConfirm()
   const [adding, setAdding] = useState(false)
+  const [job, setJob] = useState<Job | null>(null)
+  return (
+    <>
+      <PageHeader title={t('nav_projects')} help={t('projects_help')}><Button icon={Plus} variant="primary" onClick={() => setAdding(true)}>{t('project_add')}</Button></PageHeader>
+      <ProjectGrid empty={<Card><Empty icon={FolderCode} title={t('no_projects')}>{t('no_projects_help')}</Empty></Card>} />
+      {adding && <AddDialog onClose={() => setAdding(false)} onStarted={(j) => { setAdding(false); setJob(j) }} />}
+      {job && <JobDialog key={job.id} job={job} onClose={() => setJob(null)} />}
+    </>
+  )
+}
+
+/** The projects with their actions; the page for bots shows only the bots. */
+export function ProjectGrid({ botsOnly, empty }: { botsOnly?: boolean; empty: ReactNode }) {
+  const { t } = useI18n()
+  const confirm = useConfirm()
   const [removing, setRemoving] = useState<Project | null>(null)
   const [env, setEnv] = useState<Project | null>(null)
   const [logs, setLogs] = useState<Project['containers'][number] | null>(null)
@@ -25,14 +39,15 @@ export function ProjectsPage() {
   const update = async (p: Project) => {
     if (await confirm({ title: t('project_update_title', { name: p.name }), body: t(p.source === 'git' ? 'project_update_git' : 'project_update_body'), action: t('update') })) run.mutate({ p, action: 'update' })
   }
-  const add = <Button icon={Plus} variant="primary" onClick={() => setAdding(true)}>{t('project_add')}</Button>
+  // The page for bots also works without Docker, so it stays quiet about it.
+  if (botsOnly && !q.data?.some((p) => p.bot)) return null
   return (
     <>
-      <PageHeader title={t('nav_projects')} help={t('projects_help')}>{add}</PageHeader>
       <Loaded query={q}>
-        {(list) =>
-          list.length === 0 ? (
-            <Card><Empty icon={FolderCode} title={t('no_projects')}>{t('no_projects_help')}</Empty></Card>
+        {(all) => {
+          const list = botsOnly ? all.filter((p) => p.bot) : all
+          return list.length === 0 ? (
+            empty
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               {list.map((p) => (
@@ -48,9 +63,8 @@ export function ProjectsPage() {
               ))}
             </div>
           )
-        }
+        }}
       </Loaded>
-      {adding && <AddDialog onClose={() => setAdding(false)} onStarted={(j) => { setAdding(false); setJob(j) }} />}
       {removing && <RemoveDialog project={removing} onClose={() => setRemoving(null)} onStarted={(j) => { setRemoving(null); setJob(j) }} />}
       {env?.env && <Editor path={env.env} onClose={() => setEnv(null)} />}
       {logs && <LogDialog title={logs.name} path={`/docker/containers/${logs.id}/logs`} onClose={() => setLogs(null)} />}
@@ -78,6 +92,7 @@ function ProjectCard({ project: p, busy, onAction, onLogs, onEnv, onRemove }: {
           <h2 className="truncate font-semibold">{p.name}</h2>
           <Status tone={p.state === 'running' ? 'good' : p.state === 'partial' ? 'warn' : 'neutral'}>{t(p.state === 'running' ? 'running' : p.state === 'partial' ? 'app_partial' : 'stopped')}</Status>
         </div>
+        {p.bot && <a href={`https://t.me/${p.bot}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium">{t('open')}<ExternalLink className="size-3.5" /></a>}
         {up && p.ports.slice(0, 2).map((port) => (
           <a key={port} href={`http://${location.hostname}:${port}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium">:{port}<ExternalLink className="size-3.5" /></a>
         ))}
@@ -112,47 +127,42 @@ function ProjectCard({ project: p, busy, onAction, onLogs, onEnv, onRemove }: {
   )
 }
 
-function TextArea({ label, hint, value, onChange, rows, placeholder, required }: { label: string; hint?: string; value: string; onChange: (v: string) => void; rows: number; placeholder?: string; required?: boolean }) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block font-medium">{label}</label>
-      <textarea id={id} aria-describedby={hint && `${id}-hint`} rows={rows} required={required} placeholder={placeholder} spellCheck={false} autoCapitalize="off" autoCorrect="off" value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-lg border bg-surface px-3 py-2 font-mono text-xs placeholder:text-muted" />
-      {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">{hint}</p>}
-    </div>
-  )
-}
-
 type Source = 'git' | 'folder' | 'compose'
 
-function AddDialog({ onClose, onStarted }: { onClose: () => void; onStarted: (j: Job) => void }) {
+export function AddDialog({ bot, onClose, onStarted }: { bot?: boolean; onClose: () => void; onStarted: (j: Job) => void }) {
   const { t } = useI18n()
   const [source, setSource] = useState<Source>('git')
-  const [form, setForm] = useState({ url: '', dir: '', compose: '', env: '', port: '' })
+  const [form, setForm] = useState({ url: '', dir: '', compose: '', env: '', port: '', token: '', variable: 'BOT_TOKEN' })
   const [typed, setTyped] = useState<string | null>(null)
   const set = (change: Partial<typeof form>) => setForm({ ...form, ...change })
   // The name follows the address or folder until the owner changes it.
   const name = typed ?? projectName(source === 'git' ? form.url : source === 'folder' ? form.dir : '')
-  const add = useAction(() => api.post<Job>('/projects', { ...form, name, source, env: source === 'folder' ? '' : form.env, port: source === 'compose' ? '' : form.port }), { refresh: [['projects']], onSuccess: onStarted })
+  const add = useAction(() => api.post<Job>('/projects', { ...form, name, source, env: source === 'folder' ? '' : form.env, port: source === 'compose' || bot ? '' : form.port, token: form.token.trim() }), { refresh: [['projects']], onSuccess: onStarted })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     add.mutate()
   }
   return (
     <Dialog
-      title={t('project_add')}
+      title={t(bot ? 'bot_code_title' : 'project_add')}
       onClose={onClose}
       footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button variant="primary" type="submit" form="project" busy={add.isPending}>{t('project_add_start')}</Button></>}
     >
       <form id="project" onSubmit={submit} className="space-y-4">
+        {bot && (
+          <>
+            <Field label={t('tg_token')} type="password" autoComplete="off" required hint={t('bot_token_hint')} value={form.token} onChange={(e) => set({ token: e.target.value })} />
+            <Field label={t('bot_variable')} required pattern="[A-Za-z_][A-Za-z0-9_]*" hint={t('bot_variable_hint')} value={form.variable} onChange={(e) => set({ variable: e.target.value })} />
+          </>
+        )}
         <Segmented label={t('project_source')} value={source} onChange={setSource} options={[{ value: 'git', label: 'Git' }, { value: 'folder', label: t('project_folder') }, { value: 'compose', label: 'Compose' }]} />
         <p className="text-muted">{t(`project_help_${source}`)}</p>
         {source === 'git' && <Field label={t('project_url')} type="url" placeholder="https://github.com/user/my-bot" required value={form.url} onChange={(e) => set({ url: e.target.value })} />}
         {source === 'folder' && <Field label={t('project_dir')} placeholder="/home/pi/my-bot" required value={form.dir} onChange={(e) => set({ dir: e.target.value })} />}
-        {source === 'compose' && <TextArea label="compose.yml" rows={9} required placeholder={'services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n    ports:\n      - "8090:80"'} value={form.compose} onChange={(compose) => set({ compose })} />}
+        {source === 'compose' && <TextArea code label="compose.yml" rows={9} required placeholder={'services:\n  web:\n    image: nginx:alpine\n    restart: unless-stopped\n    ports:\n      - "8090:80"'} value={form.compose} onChange={(compose) => set({ compose })} />}
         <Field label={t('project_name')} hint={t('project_name_hint')} pattern="[a-z0-9][a-z0-9_\-]{0,39}" required value={name} onChange={(e) => setTyped(e.target.value)} />
-        {source !== 'folder' && <TextArea label={t('project_env_label')} hint={t('project_env_hint')} rows={3} placeholder={'BOT_TOKEN=...'} value={form.env} onChange={(env) => set({ env })} />}
-        {source !== 'compose' && <Field label={t('project_port')} hint={t('project_port_hint')} placeholder="8090:3000" pattern="[0-9]{1,5}(:[0-9]{1,5})?" value={form.port} onChange={(e) => set({ port: e.target.value })} />}
+        {source !== 'folder' && <TextArea code label={t('project_env_label')} hint={t('project_env_hint')} rows={3} placeholder={bot ? 'ADMIN_ID=...' : 'BOT_TOKEN=...'} value={form.env} onChange={(env) => set({ env })} />}
+        {source !== 'compose' && !bot && <Field label={t('project_port')} hint={t('project_port_hint')} placeholder="8090:3000" pattern="[0-9]{1,5}(:[0-9]{1,5})?" value={form.port} onChange={(e) => set({ port: e.target.value })} />}
         <p className="text-xs text-muted">{t('project_trust')}</p>
       </form>
     </Dialog>

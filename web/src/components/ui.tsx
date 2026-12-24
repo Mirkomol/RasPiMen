@@ -131,6 +131,17 @@ export function Field({ label, hint, ...rest }: ComponentProps<'input'> & { labe
   )
 }
 
+export function TextArea({ label, hint, value, onChange, rows, placeholder, required, code, maxLength }: { label: string; hint?: string; value: string; onChange: (v: string) => void; rows: number; placeholder?: string; required?: boolean; code?: boolean; maxLength?: number }) {
+  const id = useId()
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block font-medium">{label}</label>
+      <textarea id={id} aria-describedby={hint && `${id}-hint`} rows={rows} maxLength={maxLength} required={required} placeholder={placeholder} spellCheck={false} autoCapitalize="off" autoCorrect="off" value={value} onChange={(e) => onChange(e.target.value)} className={cx('w-full rounded-lg border bg-surface px-3 py-2 placeholder:text-muted', code && 'font-mono text-xs')} />
+      {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">{hint}</p>}
+    </div>
+  )
+}
+
 export function Segmented<T extends string>({ value, options, onChange, label }: {
   value: T
   options: { value: T; label: string }[]

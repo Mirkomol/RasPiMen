@@ -16,6 +16,7 @@ import (
 
 	"github.com/Mirkomol/RasPiMen/internal/auth"
 	"github.com/Mirkomol/RasPiMen/internal/bot"
+	"github.com/Mirkomol/RasPiMen/internal/chatbots"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
 	"github.com/Mirkomol/RasPiMen/internal/projects"
@@ -148,11 +149,15 @@ func serve(addr, data, user string) error {
 		return err
 	}
 	go telegram.Run(ctx)
+	bots, err := chatbots.Open(ctx, data)
+	if err != nil {
+		return err
+	}
 	background := &jobs.Manager{}
 	srv := &http.Server{
 		Handler: (&server.Server{
 			Version: version, Port: port, TerminalUser: user, Auth: a, Metrics: metrics,
-			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Projects: projects.Open(data, d), Jobs: background, Bot: telegram, Web: web.Files(), Stop: ctx,
+			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Projects: projects.Open(data, d), Jobs: background, Bot: telegram, Chatbots: bots, Web: web.Files(), Stop: ctx,
 		}).Handler(),
 		// Uploads and streams may take hours, so only the headers have a deadline.
 		ReadHeaderTimeout: 10 * time.Second,

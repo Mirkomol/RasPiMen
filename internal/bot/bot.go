@@ -15,24 +15,17 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Mirkomol/RasPiMen/internal/telegram"
 )
 
 const (
 	checkInterval = 30 * time.Second
-	retryDelay    = 10 * time.Second
 	maxPending    = 50
 	bootWindow    = 10 * 60 // seconds of uptime in which a start counts as a boot
-)
-
-var (
-	ErrBadToken    = errors.New("telegram rejected the bot token")
-	ErrUnreachable = errors.New("cannot reach Telegram")
-
-	tokenPattern = regexp.MustCompile(`^[0-9]{5,20}:[A-Za-z0-9_-]{30,60}$`)
 )
 
 type config struct {
@@ -63,7 +56,7 @@ type Host struct {
 }
 
 type Bot struct {
-	api  string // changed in tests
+	api  telegram.Client
 	path string
 	host Host
 
@@ -78,7 +71,7 @@ type Bot struct {
 
 // Open loads the saved bot.
 func Open(dir string, host Host) (*Bot, error) {
-	b := &Bot{api: "https://api.telegram.org", path: filepath.Join(dir, "telegram.json"), host: host, wake: make(chan struct{}, 1)}
+	b := &Bot{path: filepath.Join(dir, "telegram.json"), host: host, wake: make(chan struct{}, 1)}
 	raw, err := os.ReadFile(b.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return b, nil
@@ -102,21 +95,14 @@ func (b *Bot) Status() Status {
 // Connect checks the token with Telegram and waits for the owner to press Start.
 func (b *Bot) Connect(ctx context.Context, token, lang string) error {
 	token = strings.TrimSpace(token)
-	if !tokenPattern.MatchString(token) {
-		return ErrBadToken
-	}
-	var me struct{ Username string }
-	if err := b.call(ctx, token, "getMe", nil, &me); err != nil {
-		if isCode(err, 401) || isCode(err, 404) {
-			return ErrBadToken
-		}
-		slog.Warn("telegram", "error", err)
-		return ErrUnreachable
+	name, err := b.api.Check(ctx, token)
+	if err != nil {
+		return err
 	}
 	if lang != "en" {
 		lang = "uz"
 	}
-	return b.replace(config{Token: token, Username: me.Username, Lang: lang, Code: rand.Text()})
+	return b.replace(config{Token: token, Username: name, Lang: lang, Code: rand.Text()})
 }
 
 // Disconnect forgets the token and the owner.
@@ -182,70 +168,27 @@ func (b *Bot) Run(ctx context.Context) {
 	}
 }
 
-type update struct {
-	ID      int64 `json:"update_id"`
-	Message *struct {
-		Text string
-		Chat struct {
-			ID   int64
-			Type string
-		}
-	}
-	Press *struct {
-		ID      string
-		Data    string
-		From    struct{ ID int64 }
-		Message *struct {
-			ID   int64 `json:"message_id"`
-			Chat struct{ ID int64 }
-		}
-	} `json:"callback_query"`
+// Has reports whether this is the token of the connected bot.
+func (b *Bot) Has(token string) bool {
+	own := b.current().Token
+	return own != "" && telegram.BotID(own) == telegram.BotID(strings.TrimSpace(token))
 }
 
-// poll returns when its context ends.
 func (b *Bot) poll(ctx context.Context, token string) {
-	var offset int64
-	wait := 50
-	for ctx.Err() == nil {
-		var updates []update
-		err := b.call(ctx, token, "getUpdates", map[string]any{
-			"offset": offset, "timeout": wait, "allowed_updates": []string{"message", "callback_query"},
-		}, &updates)
-		if ctx.Err() != nil {
-			return
+	b.api.Poll(ctx, token, b.report, func(u telegram.Update) {
+		if m := u.Message; m != nil && m.Chat.Type == "private" {
+			b.answer(ctx, token, m.Chat.ID, m.Text)
 		}
-		b.report(err)
-		if err != nil {
-			wait = 0 // the next answer comes at once, so the error does not stay in the interface
-			sleep(ctx, retryDelay)
-			continue
+		// In a private chat the chat and the person have the same number.
+		if p := u.Press; p != nil && p.Message != nil && p.From.ID == p.Message.Chat.ID {
+			b.pressed(ctx, token, p.ID, p.Message.Chat.ID, p.Message.ID, p.Data)
 		}
-		wait = 50
-		for _, u := range updates {
-			offset = u.ID + 1
-			if u.Message != nil && u.Message.Chat.Type == "private" {
-				b.answer(ctx, token, u.Message.Chat.ID, u.Message.Text)
-			}
-			// In a private chat the chat and the person have the same number.
-			if p := u.Press; p != nil && p.Message != nil && p.From.ID == p.Message.Chat.ID {
-				b.pressed(ctx, token, p.ID, p.Message.Chat.ID, p.Message.ID, p.Data)
-			}
-		}
-	}
+	})
 }
 
 // report keeps the reason for the interface and logs it once.
 func (b *Bot) report(err error) {
-	fault := ""
-	switch {
-	case err == nil:
-	case isCode(err, 401), isCode(err, 404):
-		fault = "bad_token"
-	case isCode(err, 409):
-		fault = "conflict" // another program reads the messages of this bot
-	default:
-		fault = "offline"
-	}
+	fault := telegram.Fault(err)
 	b.mu.Lock()
 	changed := b.fault != fault
 	b.fault = fault
@@ -278,7 +221,7 @@ func (b *Bot) answer(ctx context.Context, token string, chat int64, message stri
 	if b.pair(token, chat, message) {
 		lang := b.current().Lang
 		out.text = text(lang, "hello")
-		_ = b.call(ctx, token, "setMyCommands", map[string]any{"commands": []map[string]string{
+		_ = b.api.Call(ctx, token, "setMyCommands", map[string]any{"commands": []map[string]string{
 			{"command": "status", "description": text(lang, "cmd_status")},
 			{"command": "docker", "description": text(lang, "cmd_docker")},
 			{"command": "services", "description": text(lang, "cmd_services")},
@@ -306,20 +249,20 @@ func (b *Bot) pressed(ctx context.Context, token, press string, chat, message in
 	if strings.HasPrefix(data, "restart:") {
 		note["text"] = text(cfg.Lang, "working")
 	}
-	_ = b.call(ctx, token, "answerCallbackQuery", note, nil)
+	_ = b.api.Call(ctx, token, "answerCallbackQuery", note, nil)
 	out := b.press(ctx, cfg.Lang, data)
 	buttons := out.buttons
 	if buttons == nil {
 		buttons = [][]button{}
 	}
-	err := b.call(ctx, token, "editMessageText", map[string]any{
-		"chat_id": chat, "message_id": message, "text": limit(out.text), "reply_markup": map[string]any{"inline_keyboard": buttons},
+	err := b.api.Call(ctx, token, "editMessageText", map[string]any{
+		"chat_id": chat, "message_id": message, "text": telegram.Limit(out.text), "reply_markup": map[string]any{"inline_keyboard": buttons},
 	}, nil)
 	// 400: the message is too old to edit, or nothing changed.
-	if isCode(err, 400) && !strings.Contains(err.Error(), "not modified") {
+	if telegram.IsCode(err, 400) && !strings.Contains(err.Error(), "not modified") {
 		err = b.send(ctx, out)
 	}
-	if err != nil && !isCode(err, 400) && ctx.Err() == nil {
+	if err != nil && !telegram.IsCode(err, 400) && ctx.Err() == nil {
 		slog.Warn("telegram: answer not sent", "error", err)
 	}
 }
@@ -335,13 +278,6 @@ func respond(lang, message string, read func() Snapshot) reply {
 		return reply{text: read().services(lang)}
 	}
 	return reply{text: text(lang, "help")}
-}
-
-func limit(s string) string {
-	if r := []rune(s); len(r) > 4000 { // Telegram allows 4096
-		return string(r[:4000]) + "…"
-	}
-	return s
 }
 
 // send writes to the owner. Messages without buttons of their own bring the
@@ -363,7 +299,7 @@ func (b *Bot) send(ctx context.Context, m reply) error {
 			},
 		}
 	}
-	return b.call(ctx, cfg.Token, "sendMessage", map[string]any{"chat_id": cfg.Chat, "text": limit(m.text), "reply_markup": markup}, nil)
+	return b.api.Call(ctx, cfg.Token, "sendMessage", map[string]any{"chat_id": cfg.Chat, "text": telegram.Limit(m.text), "reply_markup": markup}, nil)
 }
 
 func (b *Bot) monitor(ctx context.Context) {
@@ -387,7 +323,7 @@ func (b *Bot) monitor(ctx context.Context) {
 			}
 			b.flush(ctx)
 		}
-		sleep(ctx, checkInterval)
+		telegram.Sleep(ctx, checkInterval)
 	}
 }
 
@@ -398,19 +334,12 @@ func (b *Bot) flush(ctx context.Context) {
 	}
 	for len(b.pending) > 0 {
 		err := b.send(ctx, b.pending[0])
-		if err != nil && !isCode(err, 400) && !isCode(err, 403) { // those never succeed later
+		if err != nil && !telegram.IsCode(err, 400) && !telegram.IsCode(err, 403) { // those never succeed later
 			return
 		}
 		if err != nil {
 			slog.Warn("telegram: warning dropped", "error", err)
 		}
 		b.pending = b.pending[1:]
-	}
-}
-
-func sleep(ctx context.Context, d time.Duration) {
-	select {
-	case <-ctx.Done():
-	case <-time.After(d):
 	}
 }

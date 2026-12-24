@@ -14,6 +14,7 @@ import { ProcessesPage } from './pages/Processes'
 import { ServicesPage } from './pages/Services'
 import { SettingsPage } from './pages/Settings'
 import { SignInPage } from './pages/SignIn'
+import { BotsPage } from './pages/Bots'
 import { ProjectsPage } from './pages/Projects'
 import { StorePage } from './pages/Store'
 import { UpdatesPage } from './pages/Updates'
@@ -51,6 +52,7 @@ export function App() {
               <Route element={<Layout />}>
                 <Route index element={<OverviewPage />} />
                 <Route path="store" element={<StorePage />} />
+                <Route path="bots" element={<BotsPage />} />
                 <Route path="projects" element={<ProjectsPage />} />
                 <Route path="docker" element={<DockerPage />} />
                 <Route path="services" element={<ServicesPage />} />

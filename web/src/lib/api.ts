@@ -147,6 +147,7 @@ export interface Project {
   name: string
   source: 'git' | 'folder' | 'compose' | 'found'
   url?: string
+  bot?: string
   dir: string
   env?: string
   managed: boolean
@@ -176,6 +177,10 @@ export interface NetworkInfo {
 }
 
 export interface Telegram { connected: boolean; paired: boolean; username: string; report: string; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
+
+export interface BotSettings { enabled: boolean; welcome: string; answers: { trigger: string; text: string }[]; mailbox: boolean }
+
+export interface Chatbot extends BotSettings { id: string; username: string; paired: boolean; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
 
 export interface Wifi { ssid: string; signal: number; security: string; active: boolean }
 

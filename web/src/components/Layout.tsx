@@ -1,5 +1,5 @@
 import {
-  Boxes, CircuitBoard, Container, Cpu, FolderCode, FolderOpen, LayoutDashboard, type LucideIcon, Menu, Network, RefreshCw, ServerCog, Settings, SquareTerminal, WifiOff, X,
+  Bot, Boxes, CircuitBoard, Container, Cpu, FolderCode, FolderOpen, LayoutDashboard, type LucideIcon, Menu, Network, RefreshCw, ServerCog, Settings, SquareTerminal, WifiOff, X,
 } from 'lucide-react'
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
@@ -11,6 +11,7 @@ import { IconButton } from './ui'
 const nav: [string, MessageKey, LucideIcon][] = [
   ['/', 'nav_overview', LayoutDashboard],
   ['/store', 'nav_store', Boxes],
+  ['/bots', 'nav_bots', Bot],
   ['/projects', 'nav_projects', FolderCode],
   ['/docker', 'nav_containers', Container],
   ['/services', 'nav_services', ServerCog],

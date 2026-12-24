@@ -10,6 +10,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 
 - **Overview** – live CPU, memory, temperature, fan, network and disk charts, plus power supply warnings
 - **Apps** – install Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant and more with one click
+- **Bots** – make a Telegram bot without code (buttons with answers, or a mailbox where you reply to visitors through the bot), or run your own Python, Node.js or Docker bot
 - **Projects** – run your own bots and sites from a Git address, a folder or a Compose file; projects you started by hand show up too
 - **Docker** – containers, images and live logs
 - **Services and processes** – start, stop, enable at boot, read the journal, end a stuck process

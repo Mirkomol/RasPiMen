@@ -16,6 +16,7 @@ import (
 
 	"github.com/Mirkomol/RasPiMen/internal/auth"
 	"github.com/Mirkomol/RasPiMen/internal/bot"
+	"github.com/Mirkomol/RasPiMen/internal/chatbots"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/files"
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
@@ -26,6 +27,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/store"
 	"github.com/Mirkomol/RasPiMen/internal/sysinfo"
+	"github.com/Mirkomol/RasPiMen/internal/telegram"
 )
 
 const cookieName = "raspimen_session"
@@ -42,6 +44,8 @@ type Server struct {
 	Projects     *projects.Projects
 	Jobs         *jobs.Manager
 	Bot          *bot.Bot
+	Chatbots     *chatbots.Manager
+	Telegram     telegram.Client
 	Web          fs.FS
 	Stop         context.Context // ends open streams when the server shuts down
 }
@@ -108,6 +112,10 @@ func (s *Server) Handler() http.Handler {
 	private("POST /api/network/https", s.networkHTTPS)
 	private("GET /api/updates", s.updateList)
 	private("POST /api/updates/{action}", s.updateAction)
+	private("GET /api/bots", s.botList)
+	private("POST /api/bots", s.botAdd)
+	private("PUT /api/bots/{id}", s.botUpdate)
+	private("DELETE /api/bots/{id}", s.botRemove)
 	private("GET /api/telegram", s.telegramStatus)
 	private("POST /api/telegram", s.telegramConnect)
 	private("PUT /api/telegram/report", s.telegramReport)
@@ -179,9 +187,14 @@ var known = []struct {
 	{auth.ErrBadTicket, 403, "bad_ticket"},
 	{auth.ErrWeakPassword, 400, "weak_password"},
 	{auth.ErrRateLimited, 429, "rate_limited"},
-	{bot.ErrBadToken, 400, "bad_token"},
+	{telegram.ErrBadToken, 400, "bad_token"},
+	{chatbots.ErrTokenUsed, 409, "token_used"},
+	{chatbots.ErrOtherBot, 400, "token_other"},
+	{chatbots.ErrBadText, 400, "bad_text"},
+	{chatbots.ErrTooMany, 400, "too_many"},
+	{chatbots.ErrUnknown, 404, "not_found"},
 	{bot.ErrBadTime, 400, "bad_time"},
-	{bot.ErrUnreachable, 502, "telegram_unreachable"},
+	{telegram.ErrUnreachable, 502, "telegram_unreachable"},
 	{docker.ErrUnavailable, 503, "docker_unavailable"},
 	{docker.ErrBadID, 400, "bad_request"},
 	{docker.ErrBadAction, 400, "bad_request"},
@@ -195,6 +208,7 @@ var known = []struct {
 	{store.ErrBadValue, 400, "bad_value"},
 	{projects.ErrBadName, 400, "bad_project_name"},
 	{projects.ErrBadURL, 400, "bad_git_url"},
+	{projects.ErrBadVariable, 400, "bad_variable"},
 	{projects.ErrBadPort, 400, "bad_port"},
 	{projects.ErrBadSource, 400, "bad_request"},
 	{projects.ErrBadAction, 400, "bad_request"},

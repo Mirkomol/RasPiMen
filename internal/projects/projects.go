@@ -27,16 +27,18 @@ const reserved = "raspimen-" // projects of the app store
 var (
 	ErrBadName      = errors.New("invalid project name")
 	ErrBadURL       = errors.New("the address must look like https://github.com/user/repository, without a password")
+	ErrBadVariable  = errors.New("invalid name of the token setting")
 	ErrBadPort      = errors.New("invalid port")
 	ErrBadSource    = errors.New("invalid project source")
 	ErrExists       = errors.New("a project with this name already exists")
 	ErrFolderExists = errors.New("files of an earlier project with this name are still on the Pi")
-	ErrNoFiles      = errors.New("no Compose file or Dockerfile found")
+	ErrNoFiles      = errors.New("no Compose file, Dockerfile, Python or Node.js program found")
 	ErrUnknown      = errors.New("unknown project")
 	ErrNotManaged   = errors.New("this project was not added in RasPiMen")
 	ErrBadAction    = errors.New("invalid project action")
 
 	namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+	envPattern  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 	portPattern = regexp.MustCompile(`^[0-9]{1,5}(:[0-9]{1,5})?$`)
 
 	composeNames = []string{"compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"}
@@ -50,7 +52,13 @@ type New struct {
 	Dir     string `json:"dir"`     // folder
 	Compose string `json:"compose"` // compose
 	Env     string `json:"env"`     // git and compose: content of .env
-	Port    string `json:"port"`    // used only when there is a Dockerfile but no Compose file
+	Port    string `json:"port"`    // used only when there is no Compose file
+
+	// A Telegram bot also has a token, which is written to .env. The caller checks
+	// it and fills in Bot, the user name.
+	Token    string `json:"token"`
+	Variable string `json:"variable"`
+	Bot      string `json:"-"`
 }
 
 type project struct {
@@ -58,6 +66,7 @@ type project struct {
 	URL    string   `json:"url,omitempty"`
 	Dir    string   `json:"dir"`
 	Files  []string `json:"files"` // Compose files
+	Bot    string   `json:"bot,omitempty"`
 }
 
 type Container struct {
@@ -70,6 +79,7 @@ type Item struct {
 	Name       string      `json:"name"`
 	Source     string      `json:"source"` // git, folder, compose or found
 	URL        string      `json:"url,omitempty"`
+	Bot        string      `json:"bot,omitempty"` // user name of the Telegram bot
 	Dir        string      `json:"dir"`
 	Env        string      `json:"env,omitempty"` // path of .env if there is one
 	Managed    bool        `json:"managed"`       // added here, so it can be removed here
@@ -163,7 +173,7 @@ func (p *Projects) List(ctx context.Context) ([]Item, error) {
 	out := []Item{}
 	for name, e := range all {
 		it := Item{
-			Name: name, Source: e.Source, URL: e.URL, Dir: e.Dir, Managed: e.Source != "found", Updatable: readable(e.Files),
+			Name: name, Source: e.Source, URL: e.URL, Bot: e.Bot, Dir: e.Dir, Managed: e.Source != "found", Updatable: readable(e.Files),
 			State: states[name], Containers: []Container{}, Ports: []int{},
 		}
 		if it.State == "" {
@@ -214,6 +224,9 @@ func validate(in New) error {
 	if in.Port != "" && !portPattern.MatchString(in.Port) {
 		return ErrBadPort
 	}
+	if in.Token != "" && !envPattern.MatchString(in.Variable) {
+		return ErrBadVariable
+	}
 	switch in.Source {
 	case "git":
 		u, err := url.Parse(in.URL)
@@ -225,7 +238,7 @@ func validate(in New) error {
 		if !filepath.IsAbs(in.Dir) {
 			return ErrNoFiles
 		}
-		if composeFile(in.Dir) == "" && !isFile(filepath.Join(in.Dir, "Dockerfile")) {
+		if !runnable(in.Dir) {
 			return ErrNoFiles
 		}
 	case "compose":
@@ -281,7 +294,7 @@ func (p *Projects) Add(ctx context.Context, out io.Writer, in New) error {
 }
 
 func (p *Projects) fetch(ctx context.Context, out io.Writer, in New) (project, error) {
-	entry := project{Source: in.Source, Dir: p.folder(in.Name)}
+	entry := project{Source: in.Source, Bot: in.Bot, Dir: p.folder(in.Name)}
 	switch in.Source {
 	case "folder":
 		entry.Dir = filepath.Clean(in.Dir)
@@ -306,14 +319,19 @@ func (p *Projects) fetch(ctx context.Context, out io.Writer, in New) (project, e
 			}
 		}
 	}
+	if !runnable(entry.Dir) {
+		return entry, ErrNoFiles
+	}
+	if in.Token != "" {
+		if err := writeToken(filepath.Join(entry.Dir, ".env"), in.Variable, in.Token); err != nil {
+			return entry, err
+		}
+	}
 	file := composeFile(entry.Dir)
 	if file == "" {
-		if !isFile(filepath.Join(entry.Dir, "Dockerfile")) {
-			return entry, ErrNoFiles
-		}
 		// Kept outside the project, so that its own files stay as they are.
 		file = p.folder(in.Name) + ".compose.yml"
-		if err := os.WriteFile(file, []byte(forDockerfile(in.Port)), 0o644); err != nil {
+		if err := os.WriteFile(file, []byte(generated(entry.Dir, in.Port)), 0o644); err != nil {
 			return entry, err
 		}
 	}
@@ -321,23 +339,15 @@ func (p *Projects) fetch(ctx context.Context, out io.Writer, in New) (project, e
 	return entry, nil
 }
 
-// forDockerfile is the Compose file of a project that has only a Dockerfile.
-func forDockerfile(port string) string {
-	s := `services:
-  app:
-    build: .
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
-`
-	if port != "" {
-		if !strings.Contains(port, ":") {
-			port += ":" + port
-		}
-		s += "    ports:\n      - \"" + port + "\"\n"
+func writeToken(path, key, token string) error {
+	old, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	return s
+	if err := os.WriteFile(path, []byte(setEnv(string(old), key, token)), 0o600); err != nil {
+		return err
+	}
+	return os.Chmod(path, 0o600) // an existing file keeps its old rights
 }
 
 func git(ctx context.Context, out io.Writer, args ...string) error {
