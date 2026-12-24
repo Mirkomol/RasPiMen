@@ -10,6 +10,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 
 - **Umumiy** – protsessor, xotira, harorat, ventilyator, tarmoq va disk grafiklari, quvvat haqida ogohlantirishlar
 - **Ilovalar** – Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant va boshqalarni bir bosishda örnatish
+- **Loyihalar** – öz botlaringiz va saytlaringizni Git havolasi, papka yoki Compose fayli orqali ishga tushirish; qölda ishga tushirganlaringiz ham körinadi
 - **Docker** – konteynerlar, obrazlar va jonli loglar
 - **Servislar va jarayonlar** – ishga tushirish, töxtatish, avto-ishga tushish, jurnal, qotgan jarayonni tugatish
 - **Fayllar** – sudrab tashlab yuklash, fayl yoki butun papkani yuklab olish, matnni tahrirlash
@@ -17,7 +18,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 - **GPIO** – 40 pinli ulagichning har bir pinini körish va boshqarish
 - **Tarmoq** – Wi-Fi, manzillar va Tailscale orqali bir bosishda HTTPS
 - **Yangilanishlar** – tizim yangilanishlarini körish va örnatish
-- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, sörasangiz holatni körsatadi
+- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, sörasangiz holatni körsatadi, har kuni hisobot yuboradi, konteyner logini ochadi va tasdiqlasangiz uni qayta ishga tushiradi
 
 ## Örnatish
 
@@ -59,7 +60,8 @@ RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan od
 
 - 8088 portni internetga ochmang. Tashqaridan ulanish uchun Tailscale ishlating.
 - Uy tarmogʻidagi oddiy HTTP shifrlanmaydi. Ishonchsiz tarmoqda Tailscale HTTPS manzilidan foydalaning.
-- Telegram bot ixtiyoriy, hech narsani özgartira olmaydi va faqat uni ulagan odamga javob beradi. Konteyner nomlari va harorat kabi maʼlumotlar Telegram orqali ötadi.
+- Telegram bot ixtiyoriy va faqat uni ulagan odamga javob beradi. U özgartira oladigan yagona narsa – konteynerni qayta ishga tushirish. Xabarlar, jumladan siz söragan loglar, Telegram orqali ötadi, shuning uchun Telegram akkauntingizga kirgan odam ularni öqiy oladi.
+- Siz qöshgan loyiha Docker’dan Pi’dagi istalgan faylga ruxsat sörashi mumkin. Faqat ishonchli loyihalarni qöshing.
 
 ## Litsenziya
 

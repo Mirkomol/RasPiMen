@@ -14,6 +14,7 @@ import (
 type Snapshot struct {
 	Info       sysinfo.Info
 	Sample     *sysinfo.Sample
+	MaxTemp    float64 // of the last 24 hours, 0 if unknown
 	Containers []docker.Container
 	DockerErr  error
 	Services   []services.Service
@@ -61,7 +62,10 @@ func newWatcher() *watcher {
 	return &watcher{active: map[string]string{}, streak: map[string]int{}, up: map[string]int{}}
 }
 
-type problem struct{ warning, solved string }
+type problem struct {
+	warning, solved string
+	container       string // its ID, for the buttons
+}
 
 // over applies a lower limit to a problem that is already known, which avoids
 // repeated messages around the limit.
@@ -75,7 +79,7 @@ func (w *watcher) over(key string, value, raise, clear float64) bool {
 func (w *watcher) problems(s Snapshot, lang string) map[string]problem {
 	out := map[string]problem{}
 	add := func(key, message string, args ...any) {
-		out[key] = problem{"🔴 " + fmt.Sprintf(text(lang, message), args...), "🟢 " + fmt.Sprintf(text(lang, message+"_ok"), args[:min(1, len(args))]...)}
+		out[key] = problem{"🔴 " + fmt.Sprintf(text(lang, message), args...), "🟢 " + fmt.Sprintf(text(lang, message+"_ok"), args[:min(1, len(args))]...), ""}
 	}
 	if s.dockerDown() {
 		add("docker", "docker_down")
@@ -83,7 +87,11 @@ func (w *watcher) problems(s Snapshot, lang string) map[string]problem {
 	for _, c := range s.Containers {
 		switch {
 		case broken(c), c.State == "exited" && w.up[c.Name] >= 2:
-			add("container/"+c.Name, "container_down", c.Name, c.Status)
+			key := "container/" + c.Name
+			add(key, "container_down", c.Name, c.Status)
+			p := out[key]
+			p.container = c.ID
+			out[key] = p
 		}
 	}
 	for _, name := range s.failed() {
@@ -108,7 +116,7 @@ func (w *watcher) problems(s Snapshot, lang string) map[string]problem {
 	return out
 }
 
-func (w *watcher) check(s Snapshot, lang string) []string {
+func (w *watcher) check(s Snapshot, lang string) []reply {
 	now := w.problems(s, lang)
 	exists := map[string]bool{}
 	for _, c := range s.Containers {
@@ -117,7 +125,7 @@ func (w *watcher) check(s Snapshot, lang string) []string {
 			w.up[c.Name]++
 		}
 	}
-	var out []string
+	var out []reply
 	for key, p := range now {
 		if _, known := w.active[key]; known {
 			delete(w.streak, key)
@@ -126,7 +134,11 @@ func (w *watcher) check(s Snapshot, lang string) []string {
 		if w.streak[key]++; w.streak[key] >= 2 {
 			delete(w.streak, key)
 			w.active[key] = p.solved
-			out = append(out, p.warning)
+			warning := reply{text: p.warning}
+			if p.container != "" {
+				warning.buttons = [][]button{actionButtons(lang, p.container)}
+			}
+			out = append(out, warning)
 		}
 	}
 	for key := range w.streak {
@@ -153,10 +165,10 @@ func (w *watcher) check(s Snapshot, lang string) []string {
 		if w.streak[key]++; w.streak[key] >= 2 {
 			delete(w.streak, key)
 			delete(w.active, key)
-			out = append(out, solved)
+			out = append(out, reply{text: solved})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].text < out[j].text })
 	return out
 }
 

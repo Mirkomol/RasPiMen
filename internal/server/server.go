@@ -21,6 +21,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
 	"github.com/Mirkomol/RasPiMen/internal/network"
+	"github.com/Mirkomol/RasPiMen/internal/projects"
 	"github.com/Mirkomol/RasPiMen/internal/run"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/store"
@@ -38,6 +39,7 @@ type Server struct {
 	Processes    *sysinfo.Processes
 	Docker       *docker.Client
 	Store        *store.Store
+	Projects     *projects.Projects
 	Jobs         *jobs.Manager
 	Bot          *bot.Bot
 	Web          fs.FS
@@ -84,6 +86,10 @@ func (s *Server) Handler() http.Handler {
 	private("POST /api/store/apps/{id}/uninstall", s.appUninstall)
 	private("POST /api/store/apps/{id}/{action}", s.appAction)
 
+	private("GET /api/projects", s.projectList)
+	private("POST /api/projects", s.projectAdd)
+	private("POST /api/projects/{name}/{action}", s.projectAction)
+
 	private("GET /api/files", s.fileList)
 	private("DELETE /api/files", s.fileDelete)
 	private("GET /api/files/text", s.fileRead)
@@ -104,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 	private("POST /api/updates/{action}", s.updateAction)
 	private("GET /api/telegram", s.telegramStatus)
 	private("POST /api/telegram", s.telegramConnect)
+	private("PUT /api/telegram/report", s.telegramReport)
 	private("DELETE /api/telegram", s.telegramDisconnect)
 	private("GET /api/jobs", s.jobList)
 	private("GET /api/jobs/{id}/stream", s.jobStream)
@@ -173,6 +180,7 @@ var known = []struct {
 	{auth.ErrWeakPassword, 400, "weak_password"},
 	{auth.ErrRateLimited, 429, "rate_limited"},
 	{bot.ErrBadToken, 400, "bad_token"},
+	{bot.ErrBadTime, 400, "bad_time"},
 	{bot.ErrUnreachable, 502, "telegram_unreachable"},
 	{docker.ErrUnavailable, 503, "docker_unavailable"},
 	{docker.ErrBadID, 400, "bad_request"},
@@ -185,6 +193,16 @@ var known = []struct {
 	{store.ErrNotInstalled, 409, "app_not_installed"},
 	{store.ErrPortBusy, 409, "port_busy"},
 	{store.ErrBadValue, 400, "bad_value"},
+	{projects.ErrBadName, 400, "bad_project_name"},
+	{projects.ErrBadURL, 400, "bad_git_url"},
+	{projects.ErrBadPort, 400, "bad_port"},
+	{projects.ErrBadSource, 400, "bad_request"},
+	{projects.ErrBadAction, 400, "bad_request"},
+	{projects.ErrExists, 409, "project_exists"},
+	{projects.ErrFolderExists, 409, "project_folder_exists"},
+	{projects.ErrNoFiles, 400, "project_no_files"},
+	{projects.ErrNotManaged, 409, "project_not_managed"},
+	{projects.ErrUnknown, 404, "not_found"},
 	{files.ErrBadPath, 400, "bad_request"},
 	{files.ErrBadName, 400, "bad_name"},
 	{files.ErrProtected, 403, "path_protected"},

@@ -47,6 +47,42 @@ type Container struct {
 	Ports   []Port  `json:"ports"`
 	CPU     float64 `json:"cpu"`
 	Memory  uint64  `json:"memory"`
+
+	// Where the Compose project was started from.
+	ProjectDir   string   `json:"-"`
+	ProjectFiles []string `json:"-"`
+}
+
+// ProjectStates tells for each Compose project whether it is running, partial or
+// stopped. Projects without containers are missing.
+func ProjectStates(list []Container) map[string]string {
+	count := map[string][2]int{} // running, total
+	for _, c := range list {
+		if strings.HasPrefix(c.Status, "Exited (0)") {
+			if _, ok := count[c.Project]; !ok {
+				count[c.Project] = [2]int{}
+			}
+			continue // one-time init containers are expected to finish
+		}
+		n := count[c.Project]
+		if c.State == "running" {
+			n[0]++
+		}
+		n[1]++
+		count[c.Project] = n
+	}
+	out := map[string]string{}
+	for project, n := range count {
+		switch {
+		case n[0] == 0:
+			out[project] = "stopped"
+		case n[0] < n[1]:
+			out[project] = "partial"
+		default:
+			out[project] = "running"
+		}
+	}
+	return out
 }
 
 type Image struct {
@@ -141,6 +177,10 @@ func (c *Client) Containers(ctx context.Context, withStats bool) ([]Container, e
 		out[i] = Container{
 			ID: r.ID, Image: r.Image, State: r.State, Status: r.Status, Created: r.Created,
 			Project: r.Labels["com.docker.compose.project"], Ports: []Port{},
+		}
+		out[i].ProjectDir = r.Labels["com.docker.compose.project.working_dir"]
+		if files := r.Labels["com.docker.compose.project.config_files"]; files != "" {
+			out[i].ProjectFiles = strings.Split(files, ",")
 		}
 		if len(r.Names) > 0 {
 			out[i].Name = strings.TrimPrefix(r.Names[0], "/")
@@ -254,6 +294,20 @@ func (c *Client) RemoveImage(ctx context.Context, id string) error {
 
 // Logs follows a container's combined stdout and stderr.
 func (c *Client) Logs(ctx context.Context, id string, emit func(string) error) error {
+	return c.logs(ctx, id, "follow=1&tail=300", emit)
+}
+
+// Tail returns the last lines of a container's output.
+func (c *Client) Tail(ctx context.Context, id string, lines int) ([]string, error) {
+	var out []string
+	err := c.logs(ctx, id, fmt.Sprintf("tail=%d", lines), func(l string) error {
+		out = append(out, l)
+		return nil
+	})
+	return out, err
+}
+
+func (c *Client) logs(ctx context.Context, id, query string, emit func(string) error) error {
 	if !idPattern.MatchString(id) {
 		return ErrBadID
 	}
@@ -261,7 +315,7 @@ func (c *Client) Logs(ctx context.Context, id string, emit func(string) error) e
 	if err := c.get(ctx, "/containers/"+id+"/json", &info); err != nil {
 		return err
 	}
-	res, err := c.do(ctx, http.MethodGet, "/containers/"+id+"/logs?follow=1&stdout=1&stderr=1&tail=300")
+	res, err := c.do(ctx, http.MethodGet, "/containers/"+id+"/logs?stdout=1&stderr=1&"+query)
 	if err != nil {
 		return err
 	}

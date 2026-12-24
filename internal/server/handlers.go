@@ -16,6 +16,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/files"
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
 	"github.com/Mirkomol/RasPiMen/internal/network"
+	"github.com/Mirkomol/RasPiMen/internal/projects"
 	"github.com/Mirkomol/RasPiMen/internal/run"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/terminal"
@@ -266,6 +267,43 @@ func (s *Server) appAction(w http.ResponseWriter, r *http.Request) error {
 	return errBadRequest
 }
 
+// --- projects ---
+
+func (s *Server) projectList(w http.ResponseWriter, r *http.Request) error {
+	list, err := s.Projects.List(r.Context())
+	return reply(w, list, err)
+}
+
+func (s *Server) projectAdd(w http.ResponseWriter, r *http.Request) error {
+	var in projects.New
+	if err := body(w, r, 1<<20, &in); err != nil {
+		return err
+	}
+	if err := s.Projects.Check(r.Context(), in); err != nil {
+		return err
+	}
+	return s.startJob(w, "project-"+in.Name, in.Name, func(ctx context.Context, out io.Writer) error {
+		return s.Projects.Add(ctx, out, in)
+	})
+}
+
+func (s *Server) projectAction(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Purge bool }
+	if err := body(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	name, action := r.PathValue("name"), r.PathValue("action")
+	if err := s.Projects.Known(r.Context(), name, action); err != nil {
+		return err
+	}
+	return s.startJob(w, "project-"+name, name, func(ctx context.Context, out io.Writer) error {
+		if action == "remove" {
+			return s.Projects.Remove(ctx, out, name, in.Purge)
+		}
+		return s.Projects.Do(ctx, out, name, action)
+	})
+}
+
 // --- files ---
 
 func (s *Server) fileList(w http.ResponseWriter, r *http.Request) error {
@@ -462,6 +500,14 @@ func (s *Server) telegramConnect(w http.ResponseWriter, r *http.Request) error {
 	}
 	err := s.Bot.Connect(r.Context(), in.Token, in.Lang)
 	return reply(w, s.Bot.Status(), err)
+}
+
+func (s *Server) telegramReport(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Time string }
+	if err := body(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	return done(w, s.Bot.SetReport(in.Time))
 }
 
 func (s *Server) telegramDisconnect(w http.ResponseWriter, _ *http.Request) error {

@@ -167,7 +167,7 @@ function NameDialog({ request, dir, onClose, onFile }: { request: NameRequest; d
   )
 }
 
-function Editor({ path, onClose }: { path: string; onClose: () => void }) {
+export function Editor({ path, onClose }: { path: string; onClose: () => void }) {
   const { t } = useI18n()
   const confirm = useConfirm()
   const [draft, setDraft] = useState<string | null>(null)

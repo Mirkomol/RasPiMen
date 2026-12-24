@@ -143,6 +143,19 @@ export interface StoreApp {
   port: string
 }
 
+export interface Project {
+  name: string
+  source: 'git' | 'folder' | 'compose' | 'found'
+  url?: string
+  dir: string
+  env?: string
+  managed: boolean
+  updatable: boolean
+  state: 'running' | 'partial' | 'stopped'
+  containers: { id: string; name: string; state: string }[]
+  ports: number[]
+}
+
 export interface FileEntry { name: string; dir: boolean; link?: string; size: number; mode: string; modified: number }
 
 export interface Pin {
@@ -162,7 +175,7 @@ export interface NetworkInfo {
   }
 }
 
-export interface Telegram { connected: boolean; paired: boolean; username: string; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
+export interface Telegram { connected: boolean; paired: boolean; username: string; report: string; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
 
 export interface Wifi { ssid: string; signal: number; security: string; active: boolean }
 

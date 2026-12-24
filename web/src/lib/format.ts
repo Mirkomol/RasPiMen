@@ -51,3 +51,12 @@ export function joinPath(dir: string, name: string): string {
 export function parentPath(path: string): string {
   return path.slice(0, path.lastIndexOf('/')) || '/'
 }
+
+/** Suggests a project name from a repository address or a folder. */
+export const projectName = (source: string) =>
+  (source.trim().replace(/\/+$/, '').split('/').pop() ?? '')
+    .replace(/\.git$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^[-_]+|-+$/g, '')
+    .slice(0, 40)

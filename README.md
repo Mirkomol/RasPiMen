@@ -10,6 +10,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 
 - **Overview** – live CPU, memory, temperature, fan, network and disk charts, plus power supply warnings
 - **Apps** – install Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant and more with one click
+- **Projects** – run your own bots and sites from a Git address, a folder or a Compose file; projects you started by hand show up too
 - **Docker** – containers, images and live logs
 - **Services and processes** – start, stop, enable at boot, read the journal, end a stuck process
 - **Files** – upload by drag and drop, download files or whole folders, edit text
@@ -17,7 +18,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 - **GPIO** – see and set every pin of the 40-pin header
 - **Network** – Wi-Fi, addresses, and one-click HTTPS through Tailscale
 - **Updates** – review and install system updates
-- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, and answers with the current state
+- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, answers with the current state, sends a daily report, shows container logs and restarts a container after you confirm
 
 The interface is available in English and Uzbek, with light and dark themes.
 
@@ -68,7 +69,8 @@ RasPiMen manages the whole system, so it runs as root, and **anyone with the pas
 - Do not forward port 8088 to the internet. Use Tailscale for remote access.
 - Plain HTTP on the home network is not encrypted. On networks you do not trust, use the Tailscale HTTPS address.
 - Passwords are hashed with bcrypt, sign-in attempts are limited, and requests from other websites are rejected.
-- The Telegram bot is optional and read-only, and answers only the person who connected it. Its messages, such as container names and temperatures, pass through Telegram.
+- The Telegram bot is optional and answers only the person who connected it. The only thing it can change is to restart a container. Its messages, including the logs you ask for, pass through Telegram, so anyone with access to your Telegram account can read them.
+- A project you add can ask Docker for access to any file on the Pi. Add only projects you trust.
 
 Please report vulnerabilities through [GitHub security advisories](https://github.com/Mirkomol/RasPiMen/security/advisories/new).
 

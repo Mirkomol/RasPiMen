@@ -63,6 +63,7 @@ function TelegramCard() {
   const refresh = [['telegram']]
   const connect = useAction(() => api.post('/telegram', { token, lang }), { refresh, onSuccess: () => setToken('') })
   const disconnect = useAction(() => api.delete('/telegram'), { refresh })
+  const report = useAction((time: string) => api.put('/telegram/report', { time }), { refresh, success: t('saved') })
   const ask = async () => {
     if (await confirm({ title: t('tg_disconnect_title'), body: t('tg_disconnect_body'), action: t('tg_disconnect'), danger: true })) disconnect.mutate()
   }
@@ -88,6 +89,7 @@ function TelegramCard() {
           <>
             {bot.error && <Notice>{t(`tg_error_${bot.error}`)}</Notice>}
             <p>{t(bot.paired ? 'tg_ready' : 'tg_pair', { name: bot.username })}</p>
+            {bot.paired && <ReportTime key={bot.report} value={bot.report} busy={report.isPending} onSave={(time) => report.mutate(time)} />}
             <div className="flex flex-wrap gap-2">
               <a className={link} href={bot.link ?? `https://t.me/${bot.username}`} target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{t('tg_open_bot')}</a>
               <Button busy={disconnect.isPending} onClick={() => void ask()}>{t('tg_disconnect')}</Button>
@@ -96,6 +98,19 @@ function TelegramCard() {
         )}
       </div>
     </Card>
+  )
+}
+
+function ReportTime({ value, busy, onSave }: { value: string; busy: boolean; onSave: (time: string) => void }) {
+  const { t } = useI18n()
+  const on = value !== 'off'
+  const [time, setTime] = useState(on ? value : '08:00')
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2.5 font-medium"><input type="checkbox" checked={on} disabled={busy} onChange={(e) => onSave(e.target.checked ? time : 'off')} />{t('tg_report')}</label>
+      {on && <input type="time" aria-label={t('tg_report_time')} title={t('tg_report_time')} required value={time} onChange={(e) => setTime(e.target.value)} className="h-9 rounded-lg border bg-surface px-3" />}
+      {on && time !== value && <Button busy={busy} disabled={!time} onClick={() => onSave(time)}>{t('save')}</Button>}
+    </div>
   )
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from './api'
-import { bytes, duration, joinPath, niceMax, parentPath, percent } from './format'
+import { bytes, duration, joinPath, niceMax, parentPath, percent, projectName } from './format'
 import { describeError, translate } from './i18n'
 import { messages } from './messages'
 
@@ -19,6 +19,11 @@ describe('format', () => {
   })
   it('chooses axis limits above the value', () => {
     for (const n of [0, 1, 900, 1025, 3_000_000, 7e9]) expect(niceMax(n)).toBeGreaterThanOrEqual(n)
+  })
+  it('suggests project names', () => {
+    expect(projectName('https://github.com/user/My.Bot.git')).toBe('my-bot')
+    expect(projectName('/home/pi/tg_bot/')).toBe('tg_bot')
+    expect(projectName('')).toBe('')
   })
   it('joins paths', () => {
     expect(joinPath('/', 'a')).toBe('/a')

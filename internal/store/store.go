@@ -130,34 +130,17 @@ func (s *Store) installed(id string) bool {
 }
 
 func (s *Store) List(ctx context.Context) ([]Item, error) {
-	states := map[string][2]int{} // project -> running, total
 	containers, err := s.docker.Containers(ctx, false)
 	if err != nil && !errors.Is(err, docker.ErrUnavailable) {
 		return nil, err
 	}
-	for _, c := range containers {
-		if strings.HasPrefix(c.Status, "Exited (0)") {
-			continue // one-time init containers are expected to finish
-		}
-		n := states[c.Project]
-		if c.State == "running" {
-			n[0]++
-		}
-		n[1]++
-		states[c.Project] = n
-	}
+	states := docker.ProjectStates(containers)
 	out := []Item{}
 	for _, a := range s.apps {
 		it := Item{App: a, Installed: s.installed(a.ID)}
 		if it.Installed {
-			n := states[projectPrefix+a.ID]
-			switch {
-			case n[0] == 0:
+			if it.State = states[projectPrefix+a.ID]; it.State == "" {
 				it.State = "stopped"
-			case n[0] < n[1]:
-				it.State = "partial"
-			default:
-				it.State = "running"
 			}
 			it.Port = webPort(a, readEnv(filepath.Join(s.path(a.ID), ".env")))
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/bot"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
+	"github.com/Mirkomol/RasPiMen/internal/projects"
 	"github.com/Mirkomol/RasPiMen/internal/server"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/store"
@@ -127,17 +128,22 @@ func serve(addr, data, user string) error {
 
 	metrics := sysinfo.NewCollector("/")
 	go metrics.Run(ctx)
-	telegram, err := bot.Open(data, func(ctx context.Context) bot.Snapshot {
+	telegram, err := bot.Open(data, bot.Host{Restart: func(ctx context.Context, id string) error { return d.Do(ctx, id, "restart") }, Logs: d.Tail, Read: func(ctx context.Context) bot.Snapshot {
 		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		s := bot.Snapshot{Info: metrics.Info(ctx)}
 		if h := metrics.History("live"); len(h) > 0 {
 			s.Sample = &h[len(h)-1]
 		}
+		for _, m := range metrics.History("day") {
+			if m.Temp != nil {
+				s.MaxTemp = max(s.MaxTemp, *m.Temp)
+			}
+		}
 		s.Containers, s.DockerErr = d.Containers(ctx, false)
 		s.Services, _ = services.List(ctx)
 		return s
-	})
+	}})
 	if err != nil {
 		return err
 	}
@@ -146,7 +152,7 @@ func serve(addr, data, user string) error {
 	srv := &http.Server{
 		Handler: (&server.Server{
 			Version: version, Port: port, TerminalUser: user, Auth: a, Metrics: metrics,
-			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Jobs: background, Bot: telegram, Web: web.Files(), Stop: ctx,
+			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Projects: projects.Open(data, d), Jobs: background, Bot: telegram, Web: web.Files(), Stop: ctx,
 		}).Handler(),
 		// Uploads and streams may take hours, so only the headers have a deadline.
 		ReadHeaderTimeout: 10 * time.Second,
