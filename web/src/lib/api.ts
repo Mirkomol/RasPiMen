@@ -180,6 +180,7 @@ export interface Telegram { connected: boolean; paired: boolean; username: strin
 
 export interface BotSettings { enabled: boolean; welcome: string; answers: { trigger: string; text: string }[]; mailbox: boolean }
 
+export interface Keeper { id: string; username: string; container: string; auto: boolean; people: string[]; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
 export interface Chatbot extends BotSettings { id: string; username: string; paired: boolean; link?: string; error?: 'conflict' | 'bad_token' | 'offline' }
 
 export interface Wifi { ssid: string; signal: number; security: string; active: boolean }

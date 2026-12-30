@@ -158,6 +158,11 @@ func (m *Manager) List() []View {
 	return out
 }
 
+// Busy reports whether an operation is running.
+func (m *Manager) Busy() bool {
+	return slices.ContainsFunc(m.List(), func(v View) bool { return v.Status == Running })
+}
+
 // Wait blocks until all jobs finish. Stopping apt halfway could leave the
 // system with half-configured packages.
 func (m *Manager) Wait() { m.wg.Wait() }

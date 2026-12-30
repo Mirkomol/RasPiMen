@@ -1,6 +1,6 @@
 // Package bot is a Telegram bot that reports the state of the Pi to its owner
-// and warns about problems. The only thing it can change is to restart a
-// container, after the owner confirms it.
+// and warns about problems. It can restart containers, failed services and the Pi
+// and install updates; everything that interrupts something is confirmed first.
 //
 // It lives in the panel and not in a container, so that it can also report that
 // Docker itself has stopped.
@@ -19,7 +19,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Mirkomol/RasPiMen/internal/network"
+	"github.com/Mirkomol/RasPiMen/internal/sysinfo"
 	"github.com/Mirkomol/RasPiMen/internal/telegram"
+	"github.com/Mirkomol/RasPiMen/internal/updates"
 )
 
 const (
@@ -36,6 +39,8 @@ type config struct {
 	Chat     int64  `json:"chat,omitempty"`     // the only chat that gets answers
 	Report   string `json:"report,omitempty"`   // time of the daily report or "off"
 	Reported string `json:"reported,omitempty"` // date of the last one
+	Muted    int64  `json:"muted,omitempty"`    // no warnings before this moment
+	Rebooted string `json:"rebooted,omitempty"` // the last confirmation that was used
 }
 
 // Status is what the interface shows. The token never leaves the Pi.
@@ -50,9 +55,18 @@ type Status struct {
 
 // Host is what the bot can see and do on the Pi.
 type Host struct {
-	Read    func(context.Context) Snapshot
-	Restart func(ctx context.Context, container string) error
-	Logs    func(ctx context.Context, container string, lines int) ([]string, error)
+	Read      func(context.Context) Snapshot
+	History   func(span string) []sysinfo.Sample
+	Processes func() []sysinfo.Process
+	Network   func(context.Context) (network.Status, error)
+	Updates   func(context.Context) (updates.Status, error)
+	Logs      func(ctx context.Context, container string, lines int) ([]string, error)
+	Usage     func(ctx context.Context, container string) (cpu float64, memory uint64)
+
+	Container func(ctx context.Context, id, action string) error
+	Service   func(ctx context.Context, unit, action string) error
+	Upgrade   func(done func(error)) error // fails if another operation runs
+	Reboot    func() error
 }
 
 type Bot struct {
@@ -66,12 +80,13 @@ type Bot struct {
 	wake   chan struct{}      // the configuration changed
 	cancel context.CancelFunc // stops the running poll
 
-	pending []reply // warnings that wait for the network; used only by monitor
+	pending []reply    // warnings that wait for the network; used only by monitor
+	late    chan reply // results of long operations
 }
 
 // Open loads the saved bot.
 func Open(dir string, host Host) (*Bot, error) {
-	b := &Bot{path: filepath.Join(dir, "telegram.json"), host: host, wake: make(chan struct{}, 1)}
+	b := &Bot{path: filepath.Join(dir, "telegram.json"), host: host, wake: make(chan struct{}, 1), late: make(chan reply, 4)}
 	raw, err := os.ReadFile(b.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return b, nil
@@ -142,6 +157,24 @@ func (b *Bot) save(c config) error {
 	return nil
 }
 
+func (b *Bot) change(edit func(*config)) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	c := b.cfg
+	edit(&c)
+	if err := b.save(c); err != nil {
+		slog.Error("telegram: cannot save the settings", "error", err)
+	}
+}
+
+// say hands a message to monitor, which repeats it until it is delivered.
+func (b *Bot) say(r reply) {
+	select {
+	case b.late <- r:
+	default:
+	}
+}
+
 func (b *Bot) current() config {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -158,6 +191,7 @@ func (b *Bot) Run(ctx context.Context) {
 		b.cancel = cancel
 		b.mu.Unlock()
 		if cfg.Token != "" {
+			b.menu(poll, cfg)
 			b.poll(poll, cfg.Token)
 		}
 		select {
@@ -215,69 +249,112 @@ func (b *Bot) pair(token string, chat int64, text string) bool {
 	return true
 }
 
+// menu fills the list of commands in Telegram.
+func (b *Bot) menu(ctx context.Context, cfg config) {
+	list := []map[string]string{}
+	for _, c := range commands {
+		list = append(list, map[string]string{"command": c.command, "description": text(cfg.Lang, c.key)})
+	}
+	_ = b.api.Call(ctx, cfg.Token, "setMyCommands", map[string]any{"commands": list}, nil)
+}
+
+// owner returns the configuration if the chat may control this bot.
+func (b *Bot) owner(token string, chat int64) (config, bool) {
+	cfg := b.current()
+	return cfg, cfg.Chat != 0 && cfg.Chat == chat && cfg.Token == token
+}
+
 // answer ignores everybody except the owner.
 func (b *Bot) answer(ctx context.Context, token string, chat int64, message string) {
-	var out reply
-	if b.pair(token, chat, message) {
-		lang := b.current().Lang
-		out.text = text(lang, "hello")
-		_ = b.api.Call(ctx, token, "setMyCommands", map[string]any{"commands": []map[string]string{
-			{"command": "status", "description": text(lang, "cmd_status")},
-			{"command": "docker", "description": text(lang, "cmd_docker")},
-			{"command": "services", "description": text(lang, "cmd_services")},
-		}}, nil)
-	} else {
-		cfg := b.current()
-		if cfg.Chat == 0 || cfg.Chat != chat || cfg.Token != token {
-			return
-		}
-		out = respond(cfg.Lang, message, func() Snapshot { return b.host.Read(ctx) })
+	paired := b.pair(token, chat, message)
+	cfg, ok := b.owner(token, chat)
+	if !ok {
+		return
 	}
-	if err := b.send(ctx, out); err != nil && ctx.Err() == nil {
+	page := pageOf(cfg.Lang, message)
+	switch {
+	case paired:
+		b.log(ctx, b.send(ctx, reply{Text: text(cfg.Lang, "hello")}))
+	case page == "":
+		b.log(ctx, b.send(ctx, reply{Text: text(cfg.Lang, "help")}))
+	case strings.HasPrefix(page, "chart:"):
+		b.picture(ctx, cfg, chat, 0, page)
+	default:
+		b.log(ctx, b.api.Send(ctx, token, chat, b.press(ctx, cfg.Lang, page)))
+	}
+}
+
+// pageOf finds the page for a command or for a key, in any language.
+func pageOf(lang, message string) string {
+	message = strings.TrimSpace(message)
+	word, _, _ := strings.Cut(message, " ")
+	word, _, _ = strings.Cut(word, "@")
+	for _, c := range commands {
+		if word == "/"+c.command || message == texts[c.key][0] || message == texts[c.key][1] {
+			return c.page
+		}
+	}
+	return ""
+}
+
+func (b *Bot) log(ctx context.Context, err error) {
+	if err != nil && ctx.Err() == nil {
 		slog.Warn("telegram: answer not sent", "error", err)
 	}
 }
+
+// slow actions get a note, because they take a few seconds.
+var slow = map[string]bool{"restart": true, "stop": true, "start": true, "svcdo": true, "chart": true, "updates": true}
 
 // pressed answers a button by changing the message it belongs to.
 func (b *Bot) pressed(ctx context.Context, token, press string, chat, message int64, data string) {
-	cfg := b.current()
-	if cfg.Chat == 0 || cfg.Chat != chat || cfg.Token != token {
+	cfg, ok := b.owner(token, chat)
+	if !ok {
 		return
 	}
-	// First stop the spinner on the button: a restart takes a few seconds.
+	// First stop the spinner on the button.
+	action, _, _ := strings.Cut(data, ":")
 	note := map[string]any{"callback_query_id": press}
-	if strings.HasPrefix(data, "restart:") {
+	if slow[action] {
 		note["text"] = text(cfg.Lang, "working")
 	}
 	_ = b.api.Call(ctx, token, "answerCallbackQuery", note, nil)
-	out := b.press(ctx, cfg.Lang, data)
-	buttons := out.buttons
-	if buttons == nil {
-		buttons = [][]button{}
-	}
-	err := b.api.Call(ctx, token, "editMessageText", map[string]any{
-		"chat_id": chat, "message_id": message, "text": telegram.Limit(out.text), "reply_markup": map[string]any{"inline_keyboard": buttons},
-	}, nil)
-	// 400: the message is too old to edit, or nothing changed.
-	if telegram.IsCode(err, 400) && !strings.Contains(err.Error(), "not modified") {
-		err = b.send(ctx, out)
-	}
-	if err != nil && !telegram.IsCode(err, 400) && ctx.Err() == nil {
-		slog.Warn("telegram: answer not sent", "error", err)
+	switch action {
+	case "chart": // a text cannot become a picture, so this is a new message
+		b.picture(ctx, cfg, chat, 0, data)
+	case "redraw":
+		b.picture(ctx, cfg, chat, message, data)
+	case "close":
+		_ = b.api.Call(ctx, token, "deleteMessage", map[string]any{"chat_id": chat, "message_id": message}, nil)
+	default:
+		b.log(ctx, b.api.Edit(ctx, token, chat, message, b.press(ctx, cfg.Lang, data)))
 	}
 }
 
-func respond(lang, message string, read func() Snapshot) reply {
-	command, _, _ := strings.Cut(strings.TrimSpace(message), " ")
-	switch {
-	case command == "/status" || message == text(lang, "cmd_status"):
-		return reply{text: read().status(lang)}
-	case command == "/docker" || message == text(lang, "cmd_docker"):
-		return containerList(lang, read())
-	case command == "/services" || message == text(lang, "cmd_services"):
-		return reply{text: read().services(lang)}
+// picture sends the chart for an hour or a day.
+func (b *Bot) picture(ctx context.Context, cfg config, chat, message int64, data string) {
+	_, span, _ := strings.Cut(data, ":")
+	samples, title := b.host.History("day"), "chart_day"
+	if span != "day" {
+		span, title = "hour", "chart_hour"
+		if samples = samples[max(0, len(samples)-60):]; len(samples) < 10 {
+			samples = b.host.History("live") // the panel has just started
+		}
 	}
-	return reply{text: text(lang, "help")}
+	png, err := chart(cfg.Lang, samples)
+	if err != nil || png == nil {
+		b.log(ctx, err)
+		b.log(ctx, b.send(ctx, reply{Text: text(cfg.Lang, "chart_empty")}))
+		return
+	}
+	err = b.api.Photo(ctx, cfg.Token, chat, message, png, reply{Text: text(cfg.Lang, title), Buttons: [][]button{
+		{btn(cfg.Lang, "btn_hour", "redraw:hour"), btn(cfg.Lang, "btn_day", "redraw:day")},
+		{btn(cfg.Lang, "btn_refresh", "redraw:"+span), btn(cfg.Lang, "btn_close", "close")},
+	}})
+	if telegram.IsCode(err, 400) && strings.Contains(err.Error(), "not modified") {
+		return
+	}
+	b.log(ctx, err)
 }
 
 // send writes to the owner. Messages without buttons of their own bring the
@@ -287,19 +364,10 @@ func (b *Bot) send(ctx context.Context, m reply) error {
 	if cfg.Chat == 0 {
 		return nil
 	}
-	var markup map[string]any
-	if m.buttons != nil {
-		markup = map[string]any{"inline_keyboard": m.buttons}
-	} else {
-		markup = map[string]any{
-			"is_persistent": true, "resize_keyboard": true,
-			"keyboard": [][]map[string]string{
-				{{"text": text(cfg.Lang, "cmd_status")}},
-				{{"text": text(cfg.Lang, "cmd_docker")}, {"text": text(cfg.Lang, "cmd_services")}},
-			},
-		}
+	if m.Buttons == nil {
+		m.Keyboard = keyboard(cfg.Lang)
 	}
-	return b.api.Call(ctx, cfg.Token, "sendMessage", map[string]any{"chat_id": cfg.Chat, "text": telegram.Limit(m.text), "reply_markup": markup}, nil)
+	return b.api.Send(ctx, cfg.Token, cfg.Chat, m)
 }
 
 func (b *Bot) monitor(ctx context.Context) {
@@ -314,16 +382,25 @@ func (b *Bot) monitor(ctx context.Context) {
 				return
 			}
 			if first && snap.Info.UptimeSeconds < bootWindow {
-				b.pending = append(b.pending, reply{text: text(cfg.Lang, "booted") + "\n\n" + snap.status(cfg.Lang)})
+				b.pending = append(b.pending, reply{Title: text(cfg.Lang, "booted"), Text: snap.status(cfg.Lang)})
 			}
 			first = false
-			b.pending = append(b.pending, watch.check(snap, cfg.Lang)...)
+			if warnings := watch.check(snap, cfg.Lang); time.Now().Unix() >= cfg.Muted {
+				b.pending = append(b.pending, warnings...)
+			}
 			if b.takeReport(time.Now()) {
-				b.pending = append(b.pending, reply{text: snap.report(cfg.Lang)})
+				b.pending = append(b.pending, reply{Title: text(cfg.Lang, "report"), Text: snap.report(cfg.Lang)})
 			}
 			b.flush(ctx)
 		}
-		telegram.Sleep(ctx, checkInterval)
+		select {
+		case <-ctx.Done():
+		case m := <-b.late:
+			b.pending = append(b.pending, m)
+			b.flush(ctx)
+			telegram.Sleep(ctx, checkInterval)
+		case <-time.After(checkInterval):
+		}
 	}
 }
 

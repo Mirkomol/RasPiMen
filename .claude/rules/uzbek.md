@@ -4,6 +4,7 @@ paths:
   - "internal/store/apps/**"
   - "internal/bot/text.go"
   - "internal/chatbots/talk.go"
+  - "internal/keepers/text.go"
   - "**/*.uz.md"
 ---
 

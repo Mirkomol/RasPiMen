@@ -61,21 +61,27 @@ func (b *Bot) takeReport(now time.Time) bool {
 	return true
 }
 
+// bad lists everything that needs attention.
+func (s Snapshot) bad(lang string) []string {
+	var out []string
+	for _, p := range newWatcher().problems(s, lang) {
+		out = append(out, p.warning)
+	}
+	sort.Strings(out)
+	if s.Info.RebootRequired {
+		out = append(out, text(lang, "reboot_needed"))
+	}
+	return out
+}
+
 func (s Snapshot) report(lang string) string {
-	out := text(lang, "report") + "\n\n" + s.status(lang)
+	out := s.status(lang)
 	if s.MaxTemp > 0 {
 		out += "\n" + fmt.Sprintf(text(lang, "max_temp"), s.MaxTemp)
 	}
-	var bad []string
-	for _, p := range newWatcher().problems(s, lang) {
-		bad = append(bad, p.warning)
-	}
-	if s.Info.RebootRequired {
-		bad = append(bad, text(lang, "reboot_needed"))
-	}
+	bad := s.bad(lang)
 	if len(bad) == 0 {
 		return out + "\n\n" + text(lang, "fine")
 	}
-	sort.Strings(bad)
 	return out + "\n\n" + strings.Join(bad, "\n")
 }

@@ -43,13 +43,6 @@ func (s Snapshot) dockerDown() bool {
 	return false
 }
 
-// broken reports a container that tries to run but does not work.
-func broken(c docker.Container) bool {
-	return c.State == "restarting" || c.State == "dead" || strings.Contains(c.Status, "(unhealthy)")
-}
-
-func healthy(c docker.Container) bool { return c.State == "running" && !broken(c) }
-
 // watcher turns snapshots into warnings. A change counts only when two checks in
 // a row agree, so short spikes and normal restarts stay quiet.
 type watcher struct {
@@ -64,7 +57,7 @@ func newWatcher() *watcher {
 
 type problem struct {
 	warning, solved string
-	container       string // its ID, for the buttons
+	container       docker.Container // for the buttons
 }
 
 // over applies a lower limit to a problem that is already known, which avoids
@@ -79,18 +72,18 @@ func (w *watcher) over(key string, value, raise, clear float64) bool {
 func (w *watcher) problems(s Snapshot, lang string) map[string]problem {
 	out := map[string]problem{}
 	add := func(key, message string, args ...any) {
-		out[key] = problem{"🔴 " + fmt.Sprintf(text(lang, message), args...), "🟢 " + fmt.Sprintf(text(lang, message+"_ok"), args[:min(1, len(args))]...), ""}
+		out[key] = problem{"🔴 " + fmt.Sprintf(text(lang, message), args...), "🟢 " + fmt.Sprintf(text(lang, message+"_ok"), args[:min(1, len(args))]...), docker.Container{}}
 	}
 	if s.dockerDown() {
 		add("docker", "docker_down")
 	}
 	for _, c := range s.Containers {
 		switch {
-		case broken(c), c.State == "exited" && w.up[c.Name] >= 2:
+		case c.Broken(), c.State == "exited" && w.up[c.Name] >= 2:
 			key := "container/" + c.Name
 			add(key, "container_down", c.Name, c.Status)
 			p := out[key]
-			p.container = c.ID
+			p.container = c
 			out[key] = p
 		}
 	}
@@ -121,7 +114,7 @@ func (w *watcher) check(s Snapshot, lang string) []reply {
 	exists := map[string]bool{}
 	for _, c := range s.Containers {
 		exists["container/"+c.Name] = true
-		if healthy(c) {
+		if c.Healthy() {
 			w.up[c.Name]++
 		}
 	}
@@ -134,9 +127,9 @@ func (w *watcher) check(s Snapshot, lang string) []reply {
 		if w.streak[key]++; w.streak[key] >= 2 {
 			delete(w.streak, key)
 			w.active[key] = p.solved
-			warning := reply{text: p.warning}
-			if p.container != "" {
-				warning.buttons = [][]button{actionButtons(lang, p.container)}
+			warning := reply{Text: p.warning}
+			if p.container.ID != "" {
+				warning.Buttons = containerButtons(lang, p.container)
 			}
 			out = append(out, warning)
 		}
@@ -165,10 +158,10 @@ func (w *watcher) check(s Snapshot, lang string) []reply {
 		if w.streak[key]++; w.streak[key] >= 2 {
 			delete(w.streak, key)
 			delete(w.active, key)
-			out = append(out, reply{text: solved})
+			out = append(out, reply{Text: solved})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].text < out[j].text })
+	sort.Slice(out, func(i, j int) bool { return out[i].Text < out[j].Text })
 	return out
 }
 

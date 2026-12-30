@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,11 +20,14 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/chatbots"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
+	"github.com/Mirkomol/RasPiMen/internal/keepers"
+	"github.com/Mirkomol/RasPiMen/internal/network"
 	"github.com/Mirkomol/RasPiMen/internal/projects"
 	"github.com/Mirkomol/RasPiMen/internal/server"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/store"
 	"github.com/Mirkomol/RasPiMen/internal/sysinfo"
+	"github.com/Mirkomol/RasPiMen/internal/updates"
 	"github.com/Mirkomol/RasPiMen/web"
 )
 
@@ -129,22 +133,43 @@ func serve(addr, data, user string) error {
 
 	metrics := sysinfo.NewCollector("/")
 	go metrics.Run(ctx)
-	telegram, err := bot.Open(data, bot.Host{Restart: func(ctx context.Context, id string) error { return d.Do(ctx, id, "restart") }, Logs: d.Tail, Read: func(ctx context.Context) bot.Snapshot {
-		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		defer cancel()
-		s := bot.Snapshot{Info: metrics.Info(ctx)}
-		if h := metrics.History("live"); len(h) > 0 {
-			s.Sample = &h[len(h)-1]
-		}
-		for _, m := range metrics.History("day") {
-			if m.Temp != nil {
-				s.MaxTemp = max(s.MaxTemp, *m.Temp)
+	processes := sysinfo.NewProcesses("/")
+	background := &jobs.Manager{}
+	telegram, err := bot.Open(data, bot.Host{
+		History: metrics.History, Processes: processes.List, Logs: d.Tail, Usage: d.Usage, Updates: updates.List,
+		Container: d.Do, Service: services.Do,
+		Network: func(ctx context.Context) (network.Status, error) { return network.Get(ctx, port) },
+		Upgrade: func(done func(error)) error {
+			_, err := background.Start("apt", "apt upgrade", func(ctx context.Context, out io.Writer) error {
+				err := updates.Upgrade(ctx, out)
+				done(err)
+				return err
+			})
+			return err
+		},
+		Reboot: func() error {
+			if background.Busy() {
+				return jobs.ErrBusy
 			}
-		}
-		s.Containers, s.DockerErr = d.Containers(ctx, false)
-		s.Services, _ = services.List(ctx)
-		return s
-	}})
+			return services.Power("reboot")
+		},
+		Read: func(ctx context.Context) bot.Snapshot {
+			ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+			defer cancel()
+			s := bot.Snapshot{Info: metrics.Info(ctx)}
+			if h := metrics.History("live"); len(h) > 0 {
+				s.Sample = &h[len(h)-1]
+			}
+			for _, m := range metrics.History("day") {
+				if m.Temp != nil {
+					s.MaxTemp = max(s.MaxTemp, *m.Temp)
+				}
+			}
+			s.Containers, s.DockerErr = d.Containers(ctx, false)
+			s.Services, _ = services.List(ctx)
+			return s
+		},
+	})
 	if err != nil {
 		return err
 	}
@@ -153,11 +178,14 @@ func serve(addr, data, user string) error {
 	if err != nil {
 		return err
 	}
-	background := &jobs.Manager{}
+	watchers, err := keepers.Open(ctx, data, d)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Handler: (&server.Server{
 			Version: version, Port: port, TerminalUser: user, Auth: a, Metrics: metrics,
-			Processes: sysinfo.NewProcesses("/"), Docker: d, Store: apps, Projects: projects.Open(data, d), Jobs: background, Bot: telegram, Chatbots: bots, Web: web.Files(), Stop: ctx,
+			Processes: processes, Docker: d, Store: apps, Projects: projects.Open(data, d), Jobs: background, Bot: telegram, Chatbots: bots, Keepers: watchers, Web: web.Files(), Stop: ctx,
 		}).Handler(),
 		// Uploads and streams may take hours, so only the headers have a deadline.
 		ReadHeaderTimeout: 10 * time.Second,

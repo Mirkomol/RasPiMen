@@ -98,19 +98,23 @@ func (c Client) Check(ctx context.Context, token string) (string, error) {
 }
 
 func (c Client) Call(ctx context.Context, token, method string, params, into any) error {
-	base := c.Base
-	if base == "" {
-		base = "https://api.telegram.org"
-	}
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+token+"/"+method, bytes.NewReader(raw))
+	return c.post(ctx, token, method, "application/json", bytes.NewReader(raw), into)
+}
+
+func (c Client) post(ctx context.Context, token, method, contentType string, body io.Reader, into any) error {
+	base := c.Base
+	if base == "" {
+		base = "https://api.telegram.org"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/bot"+token+"/"+method, body)
 	if err != nil {
 		return errors.New("telegram: invalid request") // the original error contains the token
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	res, err := client.Do(req)
 	if err != nil {
 		var u *url.Error

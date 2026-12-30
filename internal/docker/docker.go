@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/Mirkomol/RasPiMen/internal/run"
 )
@@ -52,6 +53,13 @@ type Container struct {
 	ProjectDir   string   `json:"-"`
 	ProjectFiles []string `json:"-"`
 }
+
+// Broken reports a container that tries to run but does not work.
+func (c Container) Broken() bool {
+	return c.State == "restarting" || c.State == "dead" || strings.Contains(c.Status, "(unhealthy)")
+}
+
+func (c Container) Healthy() bool { return c.State == "running" && !c.Broken() }
 
 // ProjectStates tells for each Compose project whether it is running, partial or
 // stopped. Projects without containers are missing.
@@ -290,6 +298,48 @@ func (c *Client) RemoveImage(ctx context.Context, id string) error {
 		return ErrBadID
 	}
 	return c.call(ctx, http.MethodDelete, "/images/"+id)
+}
+
+// Usage measures one running container for a second.
+func (c *Client) Usage(ctx context.Context, id string) (cpu float64, mem uint64) {
+	if !idPattern.MatchString(id) {
+		return 0, 0
+	}
+	c.stats(ctx, id)
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Second):
+	}
+	return c.stats(ctx, id)
+}
+
+// Started tells when the container was last started.
+func (c *Client) Started(ctx context.Context, id string) (time.Time, error) {
+	if !idPattern.MatchString(id) {
+		return time.Time{}, ErrBadID
+	}
+	var info struct{ State struct{ StartedAt time.Time } }
+	err := c.get(ctx, "/containers/"+id+"/json", &info)
+	return info.State.StartedAt, err
+}
+
+// Line is one line of a log and the time when Docker received it.
+type Line struct {
+	Time time.Time
+	Text string
+}
+
+// Since returns what the container wrote after a moment, at most the last limit lines.
+func (c *Client) Since(ctx context.Context, id string, after time.Time, limit int) ([]Line, error) {
+	var out []Line
+	err := c.logs(ctx, id, fmt.Sprintf("timestamps=1&since=%d.%09d&tail=%d", after.Unix(), after.Nanosecond(), limit), func(l string) error {
+		stamp, text, _ := strings.Cut(l, " ")
+		if at, err := time.Parse(time.RFC3339Nano, stamp); err == nil && at.After(after) {
+			out = append(out, Line{at, text})
+		}
+		return nil
+	})
+	return out, err
 }
 
 // Logs follows a container's combined stdout and stderr.

@@ -1,9 +1,11 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,7 +46,7 @@ func TestTexts(t *testing.T) {
 func joined(list []reply) string {
 	var out []string
 	for _, m := range list {
-		out = append(out, m.text)
+		out = append(out, m.Text)
 	}
 	return strings.Join(out, "|")
 }
@@ -83,7 +85,7 @@ func TestLimitsDoNotFlap(t *testing.T) {
 	var got []string
 	for _, c := range []float64{81, 81, 79, 81, 78, 78, 74, 74} {
 		for _, m := range w.check(hot(c), "en") {
-			got = append(got, m.text)
+			got = append(got, m.Text)
 		}
 	}
 	if len(got) != 2 || !strings.Contains(got[0], "81") || !strings.Contains(got[1], "cooled") {
@@ -115,7 +117,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Text   string
 		ChatID int64 `json:"chat_id"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&in)
+	if r.Header.Get("Content-Type") == "application/json" {
+		_ = json.NewDecoder(r.Body).Decode(&in)
+	}
 	result := "true"
 	switch {
 	case !strings.HasPrefix(r.URL.Path, "/bot"+token+"/"):
@@ -129,6 +133,12 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			result = "[" + u + "]"
 		case <-r.Context().Done():
 			return
+		}
+	case strings.HasSuffix(r.URL.Path, "/sendPhoto"):
+		if r.FormValue("chat_id") != "7" {
+			f.sent <- "WRONG CHAT"
+		} else {
+			f.sent <- "PHOTO " + r.FormValue("caption")
 		}
 	case strings.HasSuffix(r.URL.Path, "/sendMessage"), strings.HasSuffix(r.URL.Path, "/editMessageText"):
 		if in.ChatID != 7 {
@@ -152,11 +162,13 @@ func TestPairingAndAnswers(t *testing.T) {
 	srv := httptest.NewServer(f)
 	defer srv.Close()
 	dir := t.TempDir()
-	restarts := make(chan string, 9)
+	did := make(chan string, 9)
 	b, err := Open(dir, Host{
-		Read:    func(context.Context) Snapshot { return container("running", "Up 1 hour") },
-		Restart: func(_ context.Context, id string) error { restarts <- id; return nil },
-		Logs:    func(context.Context, string, int) ([]string, error) { return []string{"\x1b[31mboom\x1b[0m"}, nil },
+		Read:      func(context.Context) Snapshot { return container("running", "Up 1 hour") },
+		Container: func(_ context.Context, id, action string) error { did <- action + " " + id; return nil },
+		Reboot:    func() error { did <- "reboot"; return nil },
+		History:   func(string) []sysinfo.Sample { return samples(30) },
+		Logs:      func(context.Context, string, int) ([]string, error) { return []string{"\x1b[31mboom\x1b[0m"}, nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -186,7 +198,13 @@ func TestPairingAndAnswers(t *testing.T) {
 	f.updates <- press("8", "7", "logs:0123456789ab")
 	f.updates <- press("9", "7", "restart:0123456789ab")
 	f.updates <- press("10", "7", "restart:ffffffffffff")
-	for _, want := range []string{"connected", "web", "Restart it?", "\n\nboom", "Restarted", "no longer exists"} {
+	now := stamp()
+	f.updates <- press("11", "8", "reboot:"+now) // a stranger
+	f.updates <- press("12", "7", "reboot:1700000000")
+	f.updates <- press("13", "7", "reboot:"+now)
+	f.updates <- press("14", "7", "reboot:"+now) // Telegram delivers a press again
+	f.updates <- press("15", "7", "chart:hour")
+	for _, want := range []string{"connected", "web", "Restart it?", "\n\nboom", "Restarted", "no longer exists", "expired", "is restarting", "expired", "PHOTO 📈 Last hour"} {
 		select {
 		case got := <-f.sent:
 			if !strings.Contains(got, want) {
@@ -196,8 +214,8 @@ func TestPairingAndAnswers(t *testing.T) {
 			t.Fatal("no answer")
 		}
 	}
-	if len(restarts) != 1 || <-restarts != "0123456789abcdef" {
-		t.Error("only the confirmed press of the owner may restart, and only once")
+	if len(did) != 2 || <-did != "restart 0123456789abcdef" || <-did != "reboot" {
+		t.Error("only a confirmed press of the owner may restart something, and only once")
 	}
 	if s := b.Status(); !s.Paired || s.Link != "" || s.Username != "my_pi_bot" {
 		t.Errorf("status %+v", s)
@@ -268,8 +286,54 @@ func TestReport(t *testing.T) {
 	}
 }
 
-func TestLogText(t *testing.T) {
-	if s := logText("en", []string{strings.Repeat("a", 9000), "last"}); len([]rune(s)) > 3600 || !strings.HasSuffix(s, "last") {
-		t.Error("the end of the log must stay")
+func samples(n int) []sysinfo.Sample {
+	out := []sysinfo.Sample{}
+	for i := range n {
+		temp := 50 + float64(i%7)
+		out = append(out, sysinfo.Sample{Time: time.Now().Add(time.Duration(i-n) * time.Minute).UnixMilli(), CPU: float64(i * 37 % 100), MemUsed: 3, MemTotal: 8, Temp: &temp})
+	}
+	return out
+}
+
+func TestChart(t *testing.T) {
+	raw, err := chart("uz", samples(200))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img, err := png.Decode(bytes.NewReader(raw)); err != nil || img.Bounds().Dx() != chartWidth {
+		t.Fatalf("%v", err)
+	}
+	if path := os.Getenv("CHART"); path != "" { // to look at it
+		_ = os.WriteFile(path, raw, 0o600)
+	}
+	if raw, err := chart("uz", samples(1)); raw != nil || err != nil {
+		t.Error("one point is not a chart")
+	}
+}
+
+func TestQuietMode(t *testing.T) {
+	b, _ := Open(t.TempDir(), Host{})
+	b.settings("en", "mute", "8")
+	if left := time.Until(time.Unix(b.current().Muted, 0)); left < 7*time.Hour {
+		t.Error(left)
+	}
+	if b.settings("en", "mute", "0"); b.current().Muted != 0 {
+		t.Error("still quiet")
+	}
+	if b.settings("en", "mute", "9999"); b.current().Muted != 0 {
+		t.Error("the button accepts any number")
+	}
+}
+
+func TestButtonsFit(t *testing.T) {
+	s := container("running", "Up 1 hour")
+	for _, r := range []reply{home("uz", s), containerList("uz", s)} {
+		for _, row := range r.Buttons {
+			for _, b := range row {
+				if len(b.Data) > 64 || b.Text == "" {
+					t.Errorf("%+v", b)
+				}
+			}
+		}
 	}
 }

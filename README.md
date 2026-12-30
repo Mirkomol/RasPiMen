@@ -10,6 +10,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 
 - **Overview** – live CPU, memory, temperature, fan, network and disk charts, plus power supply warnings
 - **Apps** – install Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant and more with one click
+- **Control bots** – a separate Telegram bot for one container that you can share with somebody who does not use the panel: its state in plain words, a strip of the last 24 hours, warnings when it stops or keeps failing with a likely reason, restart, and optional automatic repair
 - **Bots** – make a Telegram bot without code (buttons with answers, or a mailbox where you reply to visitors through the bot), or run your own Python, Node.js or Docker bot
 - **Projects** – run your own bots and sites from a Git address, a folder or a Compose file; projects you started by hand show up too
 - **Docker** – containers, images and live logs
@@ -19,7 +20,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 - **GPIO** – see and set every pin of the 40-pin header
 - **Network** – Wi-Fi, addresses, and one-click HTTPS through Tailscale
 - **Updates** – review and install system updates
-- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, answers with the current state, sends a daily report, shows container logs and restarts a container after you confirm
+- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, sends a daily report, and is a control panel with buttons on your phone: state, charts as pictures, containers, failed services, processes, network, updates and restarting the Pi
 
 The interface is available in English and Uzbek, with light and dark themes.
 
@@ -70,7 +71,7 @@ RasPiMen manages the whole system, so it runs as root, and **anyone with the pas
 - Do not forward port 8088 to the internet. Use Tailscale for remote access.
 - Plain HTTP on the home network is not encrypted. On networks you do not trust, use the Tailscale HTTPS address.
 - Passwords are hashed with bcrypt, sign-in attempts are limited, and requests from other websites are rejected.
-- The Telegram bot is optional and answers only the person who connected it. The only thing it can change is to restart a container. Its messages, including the logs you ask for, pass through Telegram, so anyone with access to your Telegram account can read them.
+- The Telegram bot is optional and answers only the person who connected it. It can start, stop and restart containers, restart failed services, install updates and restart the Pi; everything that interrupts something asks first. A control bot can only start, stop and restart its one container, for the people its owner invited. Its messages, including the logs you ask for, pass through Telegram, so anyone with access to your Telegram account can read them.
 - A project you add can ask Docker for access to any file on the Pi. Add only projects you trust.
 
 Please report vulnerabilities through [GitHub security advisories](https://github.com/Mirkomol/RasPiMen/security/advisories/new).

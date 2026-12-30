@@ -10,6 +10,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 
 - **Umumiy** – protsessor, xotira, harorat, ventilyator, tarmoq va disk grafiklari, quvvat haqida ogohlantirishlar
 - **Ilovalar** – Pi-hole, Jellyfin, Nextcloud, Immich, Home Assistant va boshqalarni bir bosishda örnatish
+- **Boshqaruv botlari** – bitta konteyner uchun alohida Telegram bot, uni paneldan foydalanmaydigan odamga ham bersa böladi: holat oddiy tilda, oxirgi 24 soat rangli kataklarda, töxtasa yoki xato beraversa ehtimoliy sababi bilan ogohlantirish, qayta ishga tushirish va xohlasangiz özi tuzatish
 - **Botlar** – kod yozmasdan Telegram bot yaratish (tugmali javoblar yoki mijozlarga bot orqali javob berish) yoki Python, Node.js, Docker’dagi öz botingizni ishga tushirish
 - **Loyihalar** – öz botlaringiz va saytlaringizni Git havolasi, papka yoki Compose fayli orqali ishga tushirish; qölda ishga tushirganlaringiz ham körinadi
 - **Docker** – konteynerlar, obrazlar va jonli loglar
@@ -19,7 +20,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 - **GPIO** – 40 pinli ulagichning har bir pinini körish va boshqarish
 - **Tarmoq** – Wi-Fi, manzillar va Tailscale orqali bir bosishda HTTPS
 - **Yangilanishlar** – tizim yangilanishlarini körish va örnatish
-- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, sörasangiz holatni körsatadi, har kuni hisobot yuboradi, konteyner logini ochadi va tasdiqlasangiz uni qayta ishga tushiradi
+- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, har kuni hisobot yuboradi va telefoningizda tugmali boshqaruv paneli böladi: holat, grafik rasmlar, konteynerlar, ishdan chiqqan servislar, jarayonlar, tarmoq, yangilanishlar va Pi’ni qayta yoqish
 
 ## Örnatish
 
@@ -61,7 +62,7 @@ RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan od
 
 - 8088 portni internetga ochmang. Tashqaridan ulanish uchun Tailscale ishlating.
 - Uy tarmogʻidagi oddiy HTTP shifrlanmaydi. Ishonchsiz tarmoqda Tailscale HTTPS manzilidan foydalaning.
-- Telegram bot ixtiyoriy va faqat uni ulagan odamga javob beradi. U özgartira oladigan yagona narsa – konteynerni qayta ishga tushirish. Xabarlar, jumladan siz söragan loglar, Telegram orqali ötadi, shuning uchun Telegram akkauntingizga kirgan odam ularni öqiy oladi.
+- Telegram bot ixtiyoriy va faqat uni ulagan odamga javob beradi. U konteynerlarni yoqadi, töxtatadi va qayta ishga tushiradi, ishdan chiqqan servisni qayta ishga tushiradi, yangilanishlarni örnatadi va Pi’ni qayta yoqadi; biror narsani uzadigan har bir amal oldin sörab olinadi. Boshqaruv boti esa faqat öz konteynerini boshqaradi va faqat egasi taklif qilgan odamlarga javob beradi. Xabarlar, jumladan siz söragan loglar, Telegram orqali ötadi, shuning uchun Telegram akkauntingizga kirgan odam ularni öqiy oladi.
 - Siz qöshgan loyiha Docker’dan Pi’dagi istalgan faylga ruxsat sörashi mumkin. Faqat ishonchli loyihalarni qöshing.
 
 ## Litsenziya

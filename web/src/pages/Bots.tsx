@@ -1,24 +1,26 @@
 import { useQuery } from '@tanstack/react-query'
-import { BriefcaseBusiness, CodeXml, ExternalLink, Inbox, type LucideIcon, MessageCircleQuestionMark, Pencil, Plus, Power, Trash2, X } from 'lucide-react'
+import { BriefcaseBusiness, CodeXml, ExternalLink, Inbox, type LucideIcon, MessageCircleQuestionMark, Pencil, Plus, Power, ShieldCheck, Trash2, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { JobDialog } from '../components/JobDialog'
 import { Button, Card, Dialog, Field, IconButton, Input, Loaded, Notice, PageHeader, Status, TextArea, useConfirm } from '../components/ui'
-import { api, type BotSettings, type Chatbot, type Job } from '../lib/api'
+import { api, type BotSettings, type Chatbot, type Container, type Job, type Keeper } from '../lib/api'
 import { useAction } from '../lib/hooks'
 import { useI18n } from '../lib/i18n'
 import type { MessageKey } from '../lib/messages'
 import { AddDialog, ProjectGrid } from './Projects'
 
 type Kind = 'faq' | 'mailbox' | 'business'
-const kinds: [Kind | 'code', LucideIcon][] = [['faq', MessageCircleQuestionMark], ['mailbox', Inbox], ['business', BriefcaseBusiness], ['code', CodeXml]]
+type Choice = Kind | 'keeper' | 'code'
+const kinds: [Choice, LucideIcon][] = [['faq', MessageCircleQuestionMark], ['mailbox', Inbox], ['business', BriefcaseBusiness], ['keeper', ShieldCheck], ['code', CodeXml]]
 
 export function BotsPage() {
   const { t } = useI18n()
-  const [creating, setCreating] = useState<Kind | 'code' | null>(null)
+  const [creating, setCreating] = useState<Choice | null>(null)
   const [editing, setEditing] = useState<Chatbot | null>(null)
   const [job, setJob] = useState<Job | null>(null)
   // Pairing happens in Telegram, so the page has to ask until it is done.
   const q = useQuery({ queryKey: ['bots'], queryFn: () => api.get<Chatbot[]>('/bots'), refetchInterval: 4000 })
+  const keepers = useQuery({ queryKey: ['keepers'], queryFn: () => api.get<Keeper[]>('/keepers'), refetchInterval: 4000 })
   const sample = (kind: Kind): BotSettings => ({
     enabled: true,
     welcome: t(kind === 'mailbox' ? 'bot_sample_mailbox' : 'bot_sample_welcome'),
@@ -31,13 +33,18 @@ export function BotsPage() {
       <Loaded query={q}>
         {(bots) => (
           <section className="mb-8 space-y-4 empty:hidden">
-            {bots.length > 0 && <div className="grid gap-4 lg:grid-cols-2">{bots.map((b) => <BotCard key={b.id} bot={b} onEdit={() => setEditing(b)} />)}</div>}
+            {bots.length + (keepers.data?.length ?? 0) > 0 && (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {keepers.data?.map((k) => <KeeperCard key={k.id} keeper={k} />)}
+                {bots.map((b) => <BotCard key={b.id} bot={b} onEdit={() => setEditing(b)} />)}
+              </div>
+            )}
             <ProjectGrid botsOnly empty={null} />
           </section>
         )}
       </Loaded>
       <h2 className="mb-3 font-medium">{t('bots_new')}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kinds.map(([kind, Icon]) => (
           <Card key={kind} className="flex flex-col p-4">
             <div className="flex items-center gap-3">
@@ -50,7 +57,8 @@ export function BotsPage() {
         ))}
       </div>
       {creating === 'code' && <AddDialog bot onClose={() => setCreating(null)} onStarted={(j) => { setCreating(null); setJob(j) }} />}
-      {creating && creating !== 'code' && <BotDialog title={t(`bot_${creating}`)} settings={sample(creating)} onClose={() => setCreating(null)} />}
+      {creating === 'keeper' && <KeeperDialog onClose={() => setCreating(null)} />}
+      {creating && creating !== 'code' && creating !== 'keeper' && <BotDialog title={t(`bot_${creating}`)} settings={sample(creating)} onClose={() => setCreating(null)} />}
       {editing && <BotDialog title={`@${editing.username}`} id={editing.id} settings={editing} onClose={() => setEditing(null)} />}
       {job && <JobDialog key={job.id} job={job} onClose={() => setJob(null)} />}
     </>
@@ -58,6 +66,79 @@ export function BotsPage() {
 }
 
 const settingsOf = ({ enabled, welcome, answers, mailbox }: BotSettings): BotSettings => ({ enabled, welcome, answers, mailbox })
+
+function BotFather() {
+  const { t } = useI18n()
+  return <a className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 font-medium" href="https://t.me/BotFather" target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{t('tg_open_botfather')}</a>
+}
+
+function KeeperCard({ keeper }: { keeper: Keeper }) {
+  const { t } = useI18n()
+  const confirm = useConfirm()
+  const remove = useAction(() => api.delete(`/keepers/${keeper.id}`), { refresh: [['keepers']], success: t('done') })
+  const ask = async () => {
+    if (await confirm({ title: t('bot_remove_title', { name: keeper.username }), body: t('bot_keeper_remove'), action: t('uninstall'), danger: true })) remove.mutate()
+  }
+  const facts = [keeper.container, keeper.people.length > 0 && t('bot_keeper_people', { names: keeper.people.join(', ') }), keeper.auto && t('bot_keeper_auto')].filter(Boolean)
+  return (
+    <Card className="flex flex-col p-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-semibold">@{keeper.username}</h3>
+          <Status tone={keeper.error ? 'bad' : 'good'}>{t(keeper.error ? 'service_failed' : 'running')}</Status>
+        </div>
+        <a href={keeper.link ?? `https://t.me/${keeper.username}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 font-medium">{t('open')}<ExternalLink className="size-3.5" /></a>
+      </div>
+      <p className="mt-2 text-xs break-words text-muted">{facts.join(' · ')}</p>
+      {(keeper.error || keeper.link) && (
+        <div className="mt-3">
+          {keeper.error ? <Notice tone="bad">{t(keeper.error === 'bad_token' ? 'bot_keeper_revoked' : `tg_error_${keeper.error}`)}</Notice> : <Notice>{t('bot_keeper_pair')}</Notice>}
+        </div>
+      )}
+      <div className="mt-auto -mb-1.5 -ml-2 flex pt-3">
+        <IconButton label={`${t('uninstall')}: ${keeper.username}`} icon={Trash2} busy={remove.isPending} onClick={() => void ask()} />
+      </div>
+    </Card>
+  )
+}
+
+function KeeperDialog({ onClose }: { onClose: () => void }) {
+  const { t, lang } = useI18n()
+  const [token, setToken] = useState('')
+  const [container, setContainer] = useState('')
+  const q = useQuery({ queryKey: ['containers'], queryFn: () => api.get<Container[]>('/docker/containers') })
+  const save = useAction(() => api.post('/keepers', { token, container, lang }), { refresh: [['keepers']], success: t('saved'), onSuccess: onClose })
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    save.mutate()
+  }
+  return (
+    <Dialog
+      title={t('bot_keeper')}
+      onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button variant="primary" type="submit" form="keeper" busy={save.isPending}>{t('bot_create')}</Button></>}
+    >
+      <form id="keeper" onSubmit={submit} className="space-y-5">
+        <div className="space-y-3">
+          <Field label={t('tg_token')} hint={t('bot_token_hint')} type="password" autoComplete="off" required value={token} onChange={(e) => setToken(e.target.value)} />
+          <BotFather />
+        </div>
+        <Loaded query={q}>
+          {(list) => (
+            <label className="block">
+              <span className="font-medium">{t('bot_keeper_container')}</span>
+              <select required value={container} onChange={(e) => setContainer(e.target.value)} className="mt-1.5 h-9 w-full rounded-lg border bg-surface px-3">
+                <option value="" disabled>{t('bot_keeper_choose')}</option>
+                {[...list].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.id}>{c.name}</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-muted">{t('bot_keeper_container_hint')}</span>
+            </label>
+          )}
+        </Loaded>
+      </form>
+    </Dialog>
+  )
+}
 
 function BotCard({ bot, onEdit }: { bot: Chatbot; onEdit: () => void }) {
   const { t } = useI18n()
@@ -123,7 +204,7 @@ function BotDialog({ title, id, settings, onClose }: { title: string; id?: strin
         {!id && (
           <div className="space-y-3">
             {tokenField}
-            <a className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 font-medium" href="https://t.me/BotFather" target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{t('tg_open_botfather')}</a>
+            <BotFather />
           </div>
         )}
         <TextArea label={t('bot_welcome')} hint={t('bot_welcome_hint')} rows={3} required maxLength={3500} value={form.welcome} onChange={(welcome) => setForm({ ...form, welcome })} />

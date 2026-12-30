@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"regexp"
 	"sort"
 	"strings"
@@ -13,7 +14,10 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/run"
 )
 
-const self = "raspimen.service"
+const (
+	self       = "raspimen.service"
+	powerDelay = 2 * time.Second
+)
 
 var (
 	ErrBadUnit   = errors.New("invalid service name")
@@ -109,6 +113,20 @@ func Do(ctx context.Context, unit, action string) error {
 	}
 	_, err := run.Output(ctx, 60*time.Second, "systemctl", "--no-ask-password", action, "--", unit)
 	return err
+}
+
+// Power restarts or switches off the machine after a short delay, which lets the
+// answer to the request leave first.
+func Power(action string) error {
+	if action != "reboot" && action != "poweroff" {
+		return ErrBadAction
+	}
+	time.AfterFunc(powerDelay, func() {
+		if _, err := run.Output(context.Background(), 20*time.Second, "systemctl", action); err != nil {
+			slog.Error("power action failed", "action", action, "error", err)
+		}
+	})
+	return nil
 }
 
 // Logs follows the journal of a unit.

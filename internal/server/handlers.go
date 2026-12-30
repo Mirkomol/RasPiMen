@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/coder/websocket"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
 	"github.com/Mirkomol/RasPiMen/internal/network"
 	"github.com/Mirkomol/RasPiMen/internal/projects"
-	"github.com/Mirkomol/RasPiMen/internal/run"
 	"github.com/Mirkomol/RasPiMen/internal/services"
 	"github.com/Mirkomol/RasPiMen/internal/terminal"
 	"github.com/Mirkomol/RasPiMen/internal/updates"
@@ -135,21 +133,10 @@ func (s *Server) power(w http.ResponseWriter, r *http.Request) error {
 	if err := body(w, r, smallBody, &in); err != nil {
 		return err
 	}
-	if in.Action != "reboot" && in.Action != "poweroff" {
-		return errBadRequest
+	if s.Jobs.Busy() {
+		return &apiError{http.StatusConflict, "job_running", "wait until the running operation finishes"}
 	}
-	for _, j := range s.Jobs.List() {
-		if j.Status == "running" {
-			return &apiError{http.StatusConflict, "job_running", "wait until the running operation finishes"}
-		}
-	}
-	// The delay lets the response reach the browser first.
-	time.AfterFunc(time.Second, func() {
-		if _, err := run.Output(context.Background(), 20*time.Second, "systemctl", in.Action); err != nil {
-			slog.Error("power action failed", "action", in.Action, "error", err)
-		}
-	})
-	return done(w, nil)
+	return done(w, services.Power(in.Action))
 }
 
 // --- services ---
@@ -509,7 +496,7 @@ func (s *Server) telegramConnect(w http.ResponseWriter, r *http.Request) error {
 	if err := body(w, r, smallBody, &in); err != nil {
 		return err
 	}
-	if s.Chatbots.Has(in.Token) {
+	if s.Chatbots.Has(in.Token) || s.Keepers.Has(in.Token) {
 		return chatbots.ErrTokenUsed
 	}
 	err := s.Bot.Connect(r.Context(), in.Token, in.Lang)
@@ -532,7 +519,7 @@ func (s *Server) telegramDisconnect(w http.ResponseWriter, _ *http.Request) erro
 
 // tokenFree stops two programs from reading the messages of the same bot.
 func (s *Server) tokenFree(token string) error {
-	if s.Bot.Has(token) || s.Chatbots.Has(token) {
+	if s.Bot.Has(token) || s.Chatbots.Has(token) || s.Keepers.Has(token) {
 		return chatbots.ErrTokenUsed
 	}
 	return nil
@@ -568,4 +555,25 @@ func (s *Server) botUpdate(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) botRemove(w http.ResponseWriter, r *http.Request) error {
 	return done(w, s.Chatbots.Remove(r.PathValue("id")))
+}
+
+// --- telegram bots that look after one container ---
+
+func (s *Server) keeperList(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, s.Keepers.List(), nil)
+}
+
+func (s *Server) keeperAdd(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Token, Lang, Container string }
+	if err := body(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	if err := s.tokenFree(in.Token); err != nil {
+		return err
+	}
+	return done(w, s.Keepers.Add(r.Context(), in.Token, in.Lang, in.Container))
+}
+
+func (s *Server) keeperRemove(w http.ResponseWriter, r *http.Request) error {
+	return done(w, s.Keepers.Remove(r.PathValue("id")))
 }

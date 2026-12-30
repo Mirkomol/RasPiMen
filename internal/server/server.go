@@ -21,6 +21,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/files"
 	"github.com/Mirkomol/RasPiMen/internal/gpio"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
+	"github.com/Mirkomol/RasPiMen/internal/keepers"
 	"github.com/Mirkomol/RasPiMen/internal/network"
 	"github.com/Mirkomol/RasPiMen/internal/projects"
 	"github.com/Mirkomol/RasPiMen/internal/run"
@@ -45,6 +46,7 @@ type Server struct {
 	Jobs         *jobs.Manager
 	Bot          *bot.Bot
 	Chatbots     *chatbots.Manager
+	Keepers      *keepers.Manager
 	Telegram     telegram.Client
 	Web          fs.FS
 	Stop         context.Context // ends open streams when the server shuts down
@@ -116,6 +118,9 @@ func (s *Server) Handler() http.Handler {
 	private("POST /api/bots", s.botAdd)
 	private("PUT /api/bots/{id}", s.botUpdate)
 	private("DELETE /api/bots/{id}", s.botRemove)
+	private("GET /api/keepers", s.keeperList)
+	private("POST /api/keepers", s.keeperAdd)
+	private("DELETE /api/keepers/{id}", s.keeperRemove)
 	private("GET /api/telegram", s.telegramStatus)
 	private("POST /api/telegram", s.telegramConnect)
 	private("PUT /api/telegram/report", s.telegramReport)
@@ -189,6 +194,10 @@ var known = []struct {
 	{auth.ErrRateLimited, 429, "rate_limited"},
 	{telegram.ErrBadToken, 400, "bad_token"},
 	{chatbots.ErrTokenUsed, 409, "token_used"},
+	{keepers.ErrTokenUsed, 409, "token_used"},
+	{keepers.ErrTooMany, 400, "too_many"},
+	{keepers.ErrUnknown, 404, "not_found"},
+	{keepers.ErrContainer, 400, "no_container"},
 	{chatbots.ErrOtherBot, 400, "token_other"},
 	{chatbots.ErrBadText, 400, "bad_text"},
 	{chatbots.ErrTooMany, 400, "too_many"},
