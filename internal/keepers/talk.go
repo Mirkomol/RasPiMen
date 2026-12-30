@@ -54,7 +54,7 @@ func (k *keeper) log(ctx context.Context, err error) {
 	}
 }
 
-// message ignores strangers. Any text of a known person brings the main page.
+// message tells strangers only how to get in. Any text of a known person brings the main page.
 func (k *keeper) message(ctx context.Context, msg telegram.Message) {
 	chat := msg.Chat.ID
 	if code, ok := strings.CutPrefix(msg.Text, "/start "); ok {
@@ -68,8 +68,16 @@ func (k *keeper) message(ctx context.Context, msg telegram.Message) {
 			}
 		}
 	}
-	if cfg := k.m.get(k.id); cfg.knows(chat) {
+	switch cfg := k.m.get(k.id); {
+	case cfg.knows(chat):
 		k.log(ctx, k.m.api.Send(ctx, k.token, chat, k.home(ctx, cfg, chat, "")))
+	case strings.HasPrefix(msg.Text, "/start"):
+		key := "stranger"
+		if len(cfg.People) == 0 {
+			key = "not_paired"
+		}
+		slog.Info("keeper: start without a valid link", "bot", cfg.Username)
+		k.log(ctx, k.m.api.Send(ctx, k.token, chat, reply{Text: text(cfg.Lang, key)}))
 	}
 }
 

@@ -13,6 +13,14 @@ var texts = map[string][2]string{
 		"Bu bot shu dastur ishlayotganini kuzatadi. Dastur töxtasa yoki xato bera boshlasa, özim yozaman.\n\nPastdagi 🏠 Holat tugmasi hozirgi ahvolni körsatadi. Dastur javob bermay qolsa, 🔄 tugmasini bosing.",
 		"This bot watches whether the program works. If it stops or starts to fail, I will write to you.\n\nThe 🏠 State button below shows how it is doing. If the program does not answer, press 🔄.",
 	},
+	"not_paired": {
+		"🔑 Men sizni hali tanimayman.\n\nRasPiMen’ni oching: Botlar → shu botning kartasi → «Ochish». Telegram ochilgach, pastdagi «Start»ni yana bir marta bosing.",
+		"🔑 I do not know you yet.\n\nOpen RasPiMen: Bots → the card of this bot → Open. When Telegram opens, press Start at the bottom once more.",
+	},
+	"stranger": {
+		"🔒 Bu yopiq bot. Kirish uchun bot egasidan taklif havolasini sörang va ösha havola orqali oching.",
+		"🔒 This bot is private. Ask its owner for an invitation link and open the bot with it.",
+	},
 	"joined": {"👤 %s botga qöshildi.", "👤 %s joined the bot."},
 
 	"btn_home":     {"🏠 Holat", "🏠 State"},

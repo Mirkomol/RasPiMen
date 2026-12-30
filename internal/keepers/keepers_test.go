@@ -239,11 +239,14 @@ func TestBot(t *testing.T) {
 	}
 	first := code()
 	f.write("9", "/start wrong")
-	f.press("9", "restart") // strangers get no answer at all
+	f.expect(t, 9, "I do not know you yet")
+	f.press("9", "restart") // strangers can do nothing
+	f.write("9", "hello")
 	f.write("7", "/start "+first)
 	f.expect(t, 7, "👋 shop")
 	f.expect(t, 7, "It works")
 	f.write("9", "/start "+first) // the code works once
+	f.expect(t, 9, "private")
 
 	f.press("7", "ask")
 	f.expect(t, 7, "Restart the program?")
