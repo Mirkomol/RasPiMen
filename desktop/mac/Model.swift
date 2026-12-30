@@ -60,7 +60,9 @@ final class Model: ObservableObject {
             let found = try await ssh.run("/usr/local/bin/raspimen version 2>/dev/null; systemctl is-active raspimen").text.split(separator: "\n").map(String.init)
             // Without the program the only line is the service state.
             let version = found.count > 1 ? found[0] : nil
-            if version == self.bundledVersion, found.last == "active" {
+            // A newer version on the Pi stays; installing ours would be a step back.
+            let recent = version.map { $0.compare(self.bundledVersion, options: .numeric) != .orderedAscending } ?? false
+            if recent, found.last == "active" {
                 try await self.showPanel()
             } else {
                 self.phase = .needsInstall(current: version)
