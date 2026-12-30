@@ -79,7 +79,7 @@ function KeeperCard({ keeper }: { keeper: Keeper }) {
   const ask = async () => {
     if (await confirm({ title: t('bot_remove_title', { name: keeper.username }), body: t('bot_keeper_remove'), action: t('uninstall'), danger: true })) remove.mutate()
   }
-  const facts = [keeper.container, keeper.people.length > 0 && t('bot_keeper_people', { names: keeper.people.join(', ') }), keeper.auto && t('bot_keeper_auto')].filter(Boolean)
+  const facts = [keeper.container, keeper.people.length > 0 && t('bot_keeper_people', { names: keeper.people.join(', ') })].filter(Boolean)
   return (
     <Card className="flex flex-col p-4">
       <div className="flex items-start gap-3">

@@ -158,7 +158,6 @@ export const messages = {
   bot_keeper_choose: ['Konteynerni tanlang', 'Choose a container'],
   bot_keeper_pair: ['Botni oching va «Start»ni bosing. Birinchi kirgan odam egasi böladi, boshqalarni botning özidan taklif qiladi.', 'Open the bot and press Start. The first person becomes its owner and invites others inside the bot.'],
   bot_keeper_people: ['Boshqaradi: {names}', 'Controlled by {names}'],
-  bot_keeper_auto: ['özi tuzatadi', 'repairs by itself'],
   bot_keeper_remove: ['Bot dasturni kuzatmay qöyadi. Dasturning özi ishlashda davom etadi.', 'The bot stops looking after the program. The program itself keeps running.'],
   bot_keeper_revoked: ['Token endi ishlamaydi. Botni olib tashlab, yangi token bilan qaytadan yarating.', 'The token no longer works. Remove the bot and create it again with a new token.'],
   bot_token_hint: ['Telegram’da @BotFather’ga /newbot yuboring, u token beradi. Boshqa joyda ishlab turgan bot tokenini qöymang.', 'Send /newbot to @BotFather in Telegram to get one. Do not use the token of a bot that already runs elsewhere.'],

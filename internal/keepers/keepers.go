@@ -1,7 +1,7 @@
 // Package keepers runs Telegram bots that each look after one container. Such a
 // bot is meant for people who do not use the panel: it shows in plain words
 // whether the program works, warns when it stops or keeps failing, and lets the
-// people who were invited restart it. It can do nothing else on the Pi.
+// people who were invited start and restart it. It can do nothing else.
 package keepers
 
 import (
@@ -59,8 +59,6 @@ type config struct {
 	Username  string    `json:"username"`
 	Lang      string    `json:"lang"`
 	Container string    `json:"container"`
-	Auto      bool      `json:"auto"`           // repair without asking
-	Paused    bool      `json:"paused"`         // stopped through the bot, so stopping is not a problem
 	People    []person  `json:"people"`         // the first one can invite and remove the others
 	Code      string    `json:"code,omitempty"` // lets one more person in
 	Until     time.Time `json:"until"`          // end of an invitation; zero for the first person
@@ -77,7 +75,6 @@ type View struct {
 	ID        string   `json:"id"`
 	Username  string   `json:"username"`
 	Container string   `json:"container"`
-	Auto      bool     `json:"auto"`
 	People    []string `json:"people"`
 	Link      string   `json:"link,omitempty"` // lets the first person in
 	Error     string   `json:"error,omitempty"`
@@ -132,7 +129,7 @@ func (m *Manager) List() []View {
 	defer m.mu.Unlock()
 	out := []View{}
 	for id, c := range m.bots {
-		v := View{ID: id, Username: c.Username, Container: c.Container, Auto: c.Auto, People: []string{}}
+		v := View{ID: id, Username: c.Username, Container: c.Container, People: []string{}}
 		for _, p := range c.People {
 			v.People = append(v.People, p.Name)
 		}

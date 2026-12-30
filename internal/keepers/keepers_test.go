@@ -52,7 +52,7 @@ func TestErrors(t *testing.T) {
 	} {
 		got := ""
 		if isError(line) {
-			got, _ = explain(line)
+			got = explain(line)
 		}
 		if got != want {
 			t.Errorf("%q: got %q, want %q", line, got, want)
@@ -69,9 +69,9 @@ func TestHealth(t *testing.T) {
 	h := read([]docker.Line{
 		at(now, 23*time.Hour, "hello"), at(now, 3*time.Hour, "Error: a"), at(now, 3*time.Hour-time.Second, "Error: same moment"),
 		at(now, 70*time.Minute, "Error: b"), at(now, time.Minute, "Error: c"),
-	}, now)
-	if h.picture() != "🟩⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️⬜️🟥🟥" || len(h.errors) != 3 {
-		t.Errorf("%s %d", h.picture(), len(h.errors))
+	})
+	if len(h.errors) != 3 || h.lines != 5 {
+		t.Errorf("%d %d", len(h.errors), h.lines)
 	}
 	if !h.failing(now, time.Time{}) || h.failing(now, now.Add(-2*time.Hour)) || h.failing(now.Add(150*time.Minute), time.Time{}) {
 		t.Error("only new errors since the last start count")
@@ -82,16 +82,14 @@ func TestWatcher(t *testing.T) {
 	up, down := &docker.Container{State: "running"}, &docker.Container{State: "exited"}
 	w := &watcher{}
 	for i, s := range []struct {
-		c      *docker.Container
-		paused bool
-		want   event
+		c    *docker.Container
+		want event
 	}{
-		{up, false, nothing}, {up, false, nothing}, {down, false, nothing}, {up, false, nothing}, // a normal restart
-		{down, false, nothing}, {down, false, stopped}, {down, false, nothing}, {up, false, nothing}, {up, false, works},
-		{down, true, nothing}, {down, true, nothing}, {up, false, nothing}, {up, false, nothing}, // paused by a person
-		{nil, false, nothing}, {nil, false, nothing}, {nil, false, nothing}, {nil, false, nothing}, {nil, false, nothing}, {nil, false, gone},
+		{up, nothing}, {up, nothing}, {down, nothing}, {up, nothing}, // a normal restart
+		{down, nothing}, {down, stopped}, {down, nothing}, {up, nothing}, {up, works},
+		{nil, nothing}, {nil, nothing}, {nil, nothing}, {nil, nothing}, {nil, nothing}, {nil, gone},
 	} {
-		if got := w.state(s.c, s.paused); got != s.want {
+		if got := w.state(s.c); got != s.want {
 			t.Errorf("step %d: got %d, want %d", i, got, s.want)
 		}
 	}
@@ -268,13 +266,11 @@ func TestBot(t *testing.T) {
 	f.expect(t, 8, "It works")
 	f.press("8", "invite")
 	f.expect(t, 8, "Only the person")
-	f.press("8", "stop")
-	f.expect(t, 8, "Working")
-	f.expect(t, 7, "P8 paused")
-	f.expect(t, 8, "Paused")
-	time.Sleep(200 * time.Millisecond)
-	if len(f.sent) > 0 {
-		t.Errorf("a pause is not a problem: %+v", <-f.sent)
+	for _, old := range []string{"stop", "askstop", "logs", "auto"} { // buttons of 0.6.0
+		f.press("8", old)
+		if got := f.expect(t, 8, "It works"); h.done() != "" || strings.Contains(got, "Log") {
+			t.Errorf("%s still does something: %s", old, got)
+		}
 	}
 	f.press("8", "start")
 	f.expect(t, 8, "Working")
@@ -293,18 +289,6 @@ func TestBot(t *testing.T) {
 	f.expect(t, 7, "works again")
 	f.expect(t, 8, "works again")
 
-	f.press("7", "auto")
-	f.expect(t, 7, "On: if")
-	h.set(func() { h.state = "exited" })
-	f.expect(t, 7, "so I started it")
-	f.expect(t, 8, "so I started it")
-	if got := h.done(); got != "start 0123456789ab" {
-		t.Errorf("%q", got)
-	}
-	time.Sleep(150 * time.Millisecond)
-	for len(f.sent) > 0 { // "works again" may come too
-		<-f.sent
-	}
 	series := func(text string) {
 		h.set(func() {
 			// Later than the last start, which has just happened.
@@ -312,13 +296,13 @@ func TestBot(t *testing.T) {
 			h.since, h.lines = now.Add(-100*time.Second), []docker.Line{at(now, 90*time.Second, text), at(now, 60*time.Second, text), at(now, 30*time.Second, text)}
 		})
 	}
-	series("claude xato") // a restart cannot help
+	series("claude xato")
 	if got := f.expect(t, 7, "keeps failing"); !strings.Contains(got, "AI service") {
 		t.Error(got)
 	}
 	f.expect(t, 8, "keeps failing")
 	if got := h.done(); got != "" {
-		t.Errorf("useless restart: %s", got)
+		t.Errorf("restarted without a person: %s", got)
 	}
 
 	f.press("7", "remove:7") // the first person stays
@@ -339,27 +323,5 @@ func TestBot(t *testing.T) {
 	}
 	if err := m.Remove("123456789"); err != nil || len(m.List()) != 0 {
 		t.Error("not removed")
-	}
-}
-
-func TestAutoRestartAfterLostConnection(t *testing.T) {
-	now := time.Now()
-	h := &host{state: "running", since: now.Add(-time.Hour), lines: []docker.Line{at(now, 3*time.Minute, "Error: TIMEOUT"), at(now, 2*time.Minute, "Error: TIMEOUT"), at(now, time.Minute, "Error: TIMEOUT")}}
-	m := &Manager{host: h, path: filepath.Join(t.TempDir(), "k.json"), bots: map[string]config{"1": {Container: "shop", Lang: "en", Auto: true, People: []person{{7, "a"}}}}}
-	k, w := &keeper{m: m, id: "1"}, &watcher{read: now.Add(-troubleSpan)}
-	k.check(t.Context(), w, m.get("1"))
-	if got := h.done(); got != "restart 0123456789ab" || len(k.pending) != 1 {
-		t.Errorf("%q %d", got, len(k.pending))
-	}
-	k.check(t.Context(), w, m.get("1"))
-	if got := h.done(); got != "" {
-		t.Error("old errors must not cause another restart")
-	}
-	k.repairs = make([]time.Time, repairsPerDay)
-	for i := range k.repairs {
-		k.repairs[i] = time.Now()
-	}
-	if k.repair(t.Context(), "0123456789ab", "restart") {
-		t.Error("the number of repairs is limited")
 	}
 }
