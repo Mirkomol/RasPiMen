@@ -4,7 +4,7 @@
 
 ![Overview page with live charts](docs/overview.png)
 
-See what your Pi is doing and manage it from any phone, tablet or computer. RasPiMen is one 8 MB program that uses about 15 MB of memory. It has no database and keeps its metrics in memory, so it does not wear out your SD card.
+See what your Pi is doing and manage it from any phone, tablet or computer. RasPiMen is one 10 MB program that uses about 15 MB of memory. It has no database and keeps its metrics in memory, so it does not wear out your SD card.
 
 ## What it does
 
@@ -71,7 +71,7 @@ RasPiMen manages the whole system, so it runs as root, and **anyone with the pas
 - Do not forward port 8088 to the internet. Use Tailscale for remote access.
 - Plain HTTP on the home network is not encrypted. On networks you do not trust, use the Tailscale HTTPS address.
 - Passwords are hashed with bcrypt, sign-in attempts are limited, and requests from other websites are rejected.
-- The Telegram bot is optional and answers only the person who connected it. It can start, stop and restart containers, restart failed services, install updates and restart the Pi; everything that interrupts something asks first. A control bot can only start and restart its one container, for the people its owner invited. Its messages, including the logs you ask for, pass through Telegram, so anyone with access to your Telegram account can read them.
+- The Telegram bot is optional and answers only the person who connected it. It can start, stop and restart containers, restart failed services, install updates, sign in to Claude Code again and restart the Pi; everything that interrupts something asks first. A control bot can only start and restart its one container, for the people its owner invited. Its messages, including the logs you ask for, pass through Telegram, so anyone with access to your Telegram account can read them.
 - A project you add can ask Docker for access to any file on the Pi. Add only projects you trust.
 
 Please report vulnerabilities through [GitHub security advisories](https://github.com/Mirkomol/RasPiMen/security/advisories/new).

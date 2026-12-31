@@ -4,7 +4,7 @@
 
 ![Jonli grafiklar bilan umumiy sahifa](docs/overview.png)
 
-Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan körasiz va boshqarasiz. RasPiMen – taxminan 15 MB xotira ishlatadigan bitta 8 MB dastur. Maʼlumotlar bazasi yöq, körsatkichlar xotirada saqlanadi, shuning uchun SD karta ortiqcha eskirmaydi.
+Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan körasiz va boshqarasiz. RasPiMen – taxminan 15 MB xotira ishlatadigan bitta 10 MB dastur. Maʼlumotlar bazasi yöq, körsatkichlar xotirada saqlanadi, shuning uchun SD karta ortiqcha eskirmaydi.
 
 ## Imkoniyatlari
 
@@ -20,7 +20,7 @@ Pi ichida nimalar ishlayotganini istalgan telefon, planshet yoki kompyuterdan k�
 - **GPIO** – 40 pinli ulagichning har bir pinini körish va boshqarish
 - **Tarmoq** – Wi-Fi, manzillar va Tailscale orqali bir bosishda HTTPS
 - **Yangilanishlar** – tizim yangilanishlarini körish va örnatish
-- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, har kuni hisobot yuboradi va telefoningizda tugmali boshqaruv paneli böladi: holat, grafik rasmlar, konteynerlar, ishdan chiqqan servislar, jarayonlar, tarmoq, yangilanishlar va Pi’ni qayta yoqish
+- **Telegram bot** – konteyner yoki servis töxtasa, Docker ishlamay qolsa, disk tölsa, Pi qizib ketsa yoki öchib yonsa xabar beradi, har kuni hisobot yuboradi va telefoningizda tugmali boshqaruv paneli böladi: holat, grafik rasmlar, konteynerlar, ishdan chiqqan servislar, jarayonlar, tarmoq, yangilanishlar va Pi’ni qayta yoqish. Pi’dagi Claude Code akkauntlarini ham kuzatadi: akkauntdan chiqib ketilsa yoki kirish muddati tugayotgan bölsa ogohlantiradi, qayta kirishni esa shu chatning özida bajarasiz
 
 ## Örnatish
 
@@ -44,6 +44,8 @@ sudo raspimen reset-password   # parol unutilgan bölsa
 journalctl -u raspimen         # loglar, har bir özgarish yoziladi
 ```
 
+Olib tashlash uchun `sudo systemctl disable --now raspimen` buyrugʻini bajaring, keyin `/usr/local/bin/raspimen` va `/etc/systemd/system/raspimen.service` fayllarini öchiring. Sozlamalar va ilovalar maʼlumotlari `/var/lib/raspimen` papkasida qoladi.
+
 ## Mac ilovasi
 
 macOS 13 va undan yangi versiyalar uchun ilova. Uni ochsangiz, mavjud SSH sozlamalaringiz va kalitlaringiz bilan Pi’ga ulanadi va panelga parolsiz kiradi. Pi’da panel hali yöq bölsa, uni örnatishni taklif qiladi. Aloqa uzilsa, özi qayta ulanadi.
@@ -62,7 +64,7 @@ RasPiMen butun tizimni boshqaradi va root sifatida ishlaydi. **Parolni bilgan od
 
 - 8088 portni internetga ochmang. Tashqaridan ulanish uchun Tailscale ishlating.
 - Uy tarmogʻidagi oddiy HTTP shifrlanmaydi. Ishonchsiz tarmoqda Tailscale HTTPS manzilidan foydalaning.
-- Telegram bot ixtiyoriy va faqat uni ulagan odamga javob beradi. U konteynerlarni yoqadi, töxtatadi va qayta ishga tushiradi, ishdan chiqqan servisni qayta ishga tushiradi, yangilanishlarni örnatadi va Pi’ni qayta yoqadi; biror narsani uzadigan har bir amal oldin sörab olinadi. Boshqaruv boti esa faqat öz konteynerini yoqadi va qayta ishga tushiradi va faqat egasi taklif qilgan odamlarga javob beradi. Xabarlar, jumladan siz söragan loglar, Telegram orqali ötadi, shuning uchun Telegram akkauntingizga kirgan odam ularni öqiy oladi.
+- Telegram bot ixtiyoriy va faqat uni ulagan odamga javob beradi. U konteynerlarni yoqadi, töxtatadi va qayta ishga tushiradi, ishdan chiqqan servisni qayta ishga tushiradi, yangilanishlarni örnatadi, Claude Code akkauntiga qayta kiradi va Pi’ni qayta yoqadi; biror narsani uzadigan har bir amal oldin sörab olinadi. Boshqaruv boti esa faqat öz konteynerini yoqadi va qayta ishga tushiradi va faqat egasi taklif qilgan odamlarga javob beradi. Xabarlar, jumladan siz söragan loglar, Telegram orqali ötadi, shuning uchun Telegram akkauntingizga kirgan odam ularni öqiy oladi.
 - Siz qöshgan loyiha Docker’dan Pi’dagi istalgan faylga ruxsat sörashi mumkin. Faqat ishonchli loyihalarni qöshing.
 
 ## Litsenziya
