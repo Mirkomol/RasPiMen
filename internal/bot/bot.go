@@ -40,6 +40,9 @@ type config struct {
 	Report   string `json:"report,omitempty"`   // time of the daily report or "off"
 	Reported string `json:"reported,omitempty"` // date of the last one
 	Muted    int64  `json:"muted,omitempty"`    // no warnings before this moment
+
+	Emails map[string]string `json:"emails,omitempty"` // Claude login -> address it used
+
 	Rebooted string `json:"rebooted,omitempty"` // the last confirmation that was used
 }
 
@@ -67,6 +70,8 @@ type Host struct {
 	Service   func(ctx context.Context, unit, action string) error
 	Upgrade   func(done func(error)) error // fails if another operation runs
 	Reboot    func() error
+
+	Claude Claude // nil if there is nothing to look after
 }
 
 type Bot struct {
@@ -74,11 +79,12 @@ type Bot struct {
 	path string
 	host Host
 
-	mu     sync.Mutex
-	cfg    config
-	fault  string
-	wake   chan struct{}      // the configuration changed
-	cancel context.CancelFunc // stops the running poll
+	mu      sync.Mutex
+	cfg     config
+	fault   string
+	signing *signIn            // a Claude sign-in that waits for its code
+	wake    chan struct{}      // the configuration changed
+	cancel  context.CancelFunc // stops the running poll
 
 	pending []reply    // warnings that wait for the network; used only by monitor
 	late    chan reply // results of long operations
@@ -211,7 +217,7 @@ func (b *Bot) Has(token string) bool {
 func (b *Bot) poll(ctx context.Context, token string) {
 	b.api.Poll(ctx, token, b.report, func(u telegram.Update) {
 		if m := u.Message; m != nil && m.Chat.Type == "private" {
-			b.answer(ctx, token, m.Chat.ID, m.Text)
+			b.answer(ctx, token, m.Chat.ID, m.ID, m.Text)
 		}
 		// In a private chat the chat and the person have the same number.
 		if p := u.Press; p != nil && p.Message != nil && p.From.ID == p.Message.Chat.ID {
@@ -265,10 +271,13 @@ func (b *Bot) owner(token string, chat int64) (config, bool) {
 }
 
 // answer ignores everybody except the owner.
-func (b *Bot) answer(ctx context.Context, token string, chat int64, message string) {
+func (b *Bot) answer(ctx context.Context, token string, chat, id int64, message string) {
 	paired := b.pair(token, chat, message)
 	cfg, ok := b.owner(token, chat)
 	if !ok {
+		return
+	}
+	if b.takeCode(ctx, cfg, chat, id, message) {
 		return
 	}
 	page := pageOf(cfg.Lang, message)
@@ -304,7 +313,7 @@ func (b *Bot) log(ctx context.Context, err error) {
 }
 
 // slow actions get a note, because they take a few seconds.
-var slow = map[string]bool{"restart": true, "stop": true, "start": true, "svcdo": true, "chart": true, "updates": true}
+var slow = map[string]bool{"restart": true, "stop": true, "start": true, "svcdo": true, "chart": true, "updates": true, "claude": true, "cllogin": true}
 
 // pressed answers a button by changing the message it belongs to.
 func (b *Bot) pressed(ctx context.Context, token, press string, chat, message int64, data string) {
@@ -373,9 +382,12 @@ func (b *Bot) send(ctx context.Context, m reply) error {
 func (b *Bot) monitor(ctx context.Context) {
 	watch := newWatcher()
 	first := true
+	logins := map[string]level{}
+	var looked time.Time
 	for ctx.Err() == nil {
 		if cfg := b.current(); cfg.Chat == 0 {
 			watch, first, b.pending = newWatcher(), false, nil
+			logins, looked = map[string]level{}, time.Time{}
 		} else {
 			snap := b.host.Read(ctx)
 			if ctx.Err() != nil {
@@ -387,6 +399,13 @@ func (b *Bot) monitor(ctx context.Context) {
 			first = false
 			if warnings := watch.check(snap, cfg.Lang); time.Now().Unix() >= cfg.Muted {
 				b.pending = append(b.pending, warnings...)
+			}
+			// While warnings are off the logins are not looked at, so none is lost.
+			if b.host.Claude != nil && time.Now().Unix() >= cfg.Muted && time.Since(looked) >= claudeInterval {
+				looked = time.Now()
+				list := b.host.Claude.Accounts(ctx)
+				b.remember(list)
+				b.pending = append(b.pending, claudeWarnings(logins, list, cfg.Lang, looked)...)
 			}
 			if b.takeReport(time.Now()) {
 				b.pending = append(b.pending, reply{Title: text(cfg.Lang, "report"), Text: snap.report(cfg.Lang)})

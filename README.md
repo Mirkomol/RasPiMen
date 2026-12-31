@@ -20,7 +20,7 @@ See what your Pi is doing and manage it from any phone, tablet or computer. RasP
 - **GPIO** – see and set every pin of the 40-pin header
 - **Network** – Wi-Fi, addresses, and one-click HTTPS through Tailscale
 - **Updates** – review and install system updates
-- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, sends a daily report, and is a control panel with buttons on your phone: state, charts as pictures, containers, failed services, processes, network, updates and restarting the Pi
+- **Telegram bot** – tells you when a container or service stops, Docker fails, the disk fills up, the Pi overheats or restarts, sends a daily report, and is a control panel with buttons on your phone: state, charts as pictures, containers, failed services, processes, network, updates and restarting the Pi. It also watches the Claude Code logins on the Pi, warns when one is signed out or about to end, and lets you sign in again from the chat
 
 The interface is available in English and Uzbek, with light and dark themes.
 

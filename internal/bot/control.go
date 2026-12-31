@@ -35,11 +35,12 @@ var commands = []struct{ command, key, page string }{
 	{"chart", "cmd_chart", "chart:hour"},
 	{"docker", "cmd_docker", "list"},
 	{"services", "cmd_services", "services"},
+	{"claude", "cmd_claude", "claude"},
 	{"settings", "cmd_settings", "settings"},
 }
 
 func keyboard(lang string) [][]string {
-	return [][]string{{text(lang, "cmd_status"), text(lang, "cmd_chart")}, {text(lang, "cmd_docker"), text(lang, "cmd_services")}}
+	return [][]string{{text(lang, "cmd_status"), text(lang, "cmd_chart")}, {text(lang, "cmd_docker"), text(lang, "cmd_services")}, {text(lang, "cmd_claude")}}
 }
 
 func home(lang string, s Snapshot) reply {
@@ -54,6 +55,7 @@ func home(lang string, s Snapshot) reply {
 		{btn(lang, "cmd_docker", "list"), btn(lang, "cmd_services", "services")},
 		{btn(lang, "btn_top", "top"), btn(lang, "btn_disk", "disk")},
 		{btn(lang, "btn_net", "net"), btn(lang, "btn_updates", "updates")},
+		{btn(lang, "cmd_claude", "claude")},
 		{btn(lang, "cmd_settings", "settings"), btn(lang, "btn_reboot", "reboot")},
 	}
 	return r
@@ -110,6 +112,13 @@ func (b *Bot) press(ctx context.Context, lang, data string) reply {
 		return b.container(ctx, lang, action, id)
 	case "services", "svc", "svcdo":
 		return b.service(ctx, lang, action, id)
+	case "claude":
+		return b.claudePage(ctx, lang)
+	case "cllogin":
+		return b.startSignIn(ctx, lang, id)
+	case "clcancel":
+		b.stopSignIn()
+		return b.claudePage(ctx, lang)
 	case "top":
 		return top(lang, b.host.Processes())
 	case "disk":
