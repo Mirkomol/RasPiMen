@@ -18,6 +18,7 @@ import (
 	"github.com/Mirkomol/RasPiMen/internal/auth"
 	"github.com/Mirkomol/RasPiMen/internal/bot"
 	"github.com/Mirkomol/RasPiMen/internal/chatbots"
+	"github.com/Mirkomol/RasPiMen/internal/claude"
 	"github.com/Mirkomol/RasPiMen/internal/docker"
 	"github.com/Mirkomol/RasPiMen/internal/jobs"
 	"github.com/Mirkomol/RasPiMen/internal/keepers"
@@ -136,6 +137,7 @@ func serve(addr, data, user string) error {
 	processes := sysinfo.NewProcesses("/")
 	background := &jobs.Manager{}
 	telegram, err := bot.Open(data, bot.Host{
+		Claude:  claude.Client{Docker: d},
 		History: metrics.History, Processes: processes.List, Logs: d.Tail, Usage: d.Usage, Updates: updates.List,
 		Container: d.Do, Service: services.Do,
 		Network: func(ctx context.Context) (network.Status, error) { return network.Get(ctx, port) },
